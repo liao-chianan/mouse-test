@@ -1,6 +1,9 @@
 # 滑鼠點擊練習挑戰
 
-給國小學生練習滑鼠操作的網頁小遊戲。純 HTML + CSS + JavaScript，單一檔案、不需要伺服器、不需要安裝，也不會收集或記錄任何資料。
+給國小學生練習滑鼠操作的網頁小遊戲。純 HTML + CSS + JavaScript，單一檔案、不需要伺服器、不需要安裝，也不會收集或記錄任何資料。  
+
+🎮 線上試玩：  
+https://liao-chianan.github.io/mouse-test/  
 
 ## 使用方式
 
