@@ -1,0 +1,3290 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滑鼠點擊練習小遊戲</title>
+    
+    <style>
+        /* ======================================= */
+        /* === 1. 基礎與通用樣式 (CSS) === */
+        /* ======================================= */
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f4ffec;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box; /* 避免 100vh + padding 造成頁面多出捲軸 */
+        }
+
+        .screen {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            width: 90%;
+            max-width: 800px;
+            display: none;
+            border: 5px solid #4CAF50;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        h1, h2 { color: #38761d; }
+
+        /* 首頁：初級／進階區塊 */
+        /* 首頁：比其他畫面寬 100px（800→900），上下留白少 50px（上下各 30→5） */
+        #startScreen {
+            max-width: 900px;
+            padding-top: 5px;
+            padding-bottom: 5px;
+        }
+        .track-block {
+            border: 3px solid var(--track-main);
+            background-color: var(--track-light);
+            border-radius: 12px;
+            padding: 15px 20px 20px;
+            margin-top: 20px;
+        }
+        .track-basic {
+            --track-main: #6aa84f;   /* 初級：綠色 */
+            --track-dark: #38761d;
+            --track-btn: #93c47d;
+            --track-light: #f1f8ec;
+        }
+        .track-advanced {
+            --track-main: #3d85c6;   /* 進階：藍色 */
+            --track-dark: #0b5394;
+            --track-btn: #6fa8dc;
+            --track-light: #eef5fc;
+        }
+        .track-block h2 {
+            color: var(--track-dark);
+            margin: 0 0 10px;
+        }
+        .start-track {
+            font-size: 1.3em;
+            padding: 12px 36px;
+            margin-top: 0;
+            background-color: var(--track-main);
+        }
+        .start-track:hover {
+            background-color: var(--track-dark);
+        }
+        .track-sub {
+            color: #666;
+            margin: 14px 0 8px;
+        }
+
+        /* 首頁：單一關卡選單 */
+        .level-menu {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+        }
+        .level-menu .level-btn {
+            margin-top: 0;
+            background-color: var(--track-btn);
+            line-height: 1.5;
+        }
+        .level-menu .level-btn:hover {
+            background-color: var(--track-dark);
+        }
+        .level-menu .level-btn:disabled {
+            background-color: #ccc;
+            color: #f5f5f5;
+            cursor: not-allowed;
+        }
+        .level-menu small {
+            font-size: 0.75em;
+        }
+        /* 進階關卡（6～10）：按鈕內距減少 15%（10px 20px → 8.5px 17px），文字不換行；
+           每顆按鈕只跟文字一樣寬（不拉長），5 顆一排置中 */
+        .track-advanced .level-menu {
+            grid-template-columns: repeat(5, max-content);
+            justify-content: center;
+            gap: 8px;
+        }
+        .track-advanced .level-menu .level-btn {
+            padding: 8.5px 17px;
+            white-space: nowrap;
+        }
+        .track-advanced .level-menu small {
+            font-size: 0.7em;   /* 說明文字略小，5 顆才排得進一排 */
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1.1em;
+            background-color: #6aa84f;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        button:hover {
+            background-color: #38761d;
+        }
+        input[type="number"] {
+            padding: 10px;
+            font-size: 1.2em;
+            border: 2px solid #ccc;
+            border-radius: 5px;
+            width: 200px;
+            text-align: center;
+            margin: 10px 0;
+        }
+
+        /* 資訊列 */
+        #infoBar {
+            display: flex;
+            justify-content: space-around;
+            padding: 15px;
+            margin-bottom: 20px;
+            background-color: #d9ead3;
+            border-radius: 8px;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #38761d;
+        }
+
+        /* 遊戲區塊 */
+        #gameArea {
+            height: 500px;
+            border: 3px solid #6aa84f;
+            background-color: #e6f9e6;
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 通用遊戲目標物件 (如鱷魚、羊、寵物、寶箱) */
+        .game-target {
+            position: absolute;
+            user-select: none;
+            transition: transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.8em;
+            font-weight: bold;
+            color: white;
+            border-radius: 50%; /* 預設圓形 */
+        }
+        .game-target:hover {
+            filter: brightness(1.1);
+        }
+
+        /* 得分/扣分效果 */
+        #scoreEffect {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4em;
+            font-weight: bold;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s, transform 0.4s;
+            z-index: 100;
+            text-shadow: 0 0 10px white;
+        }
+
+        /* 遊戲結束等級顯示樣式 */
+        #rankingContainer {
+            margin-top: 30px;
+            padding: 20px;
+            border: 2px solid #ccc;
+            border-radius: 10px;
+            background-color: #fff8e1;
+        }
+        #medalImage {
+            width: auto;          /* 依圖片比例（進階的角色圖不是正方形） */
+            height: 120px;
+            margin: 10px auto;
+            display: block;
+        }
+        #starImage {
+            width: 200px;         /* 星等圖 400×89，縮成一半 */
+            height: auto;
+            margin: 0 auto 8px;
+            display: block;
+        }
+        #rankingTitle {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        #rankingComment {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #38761d; /* 綠色 */
+            margin-top: 15px;
+        }
+
+
+        /* ======================================= */
+        /* === 2. 關卡 1: 打鱷魚 (左鍵點一下) === */
+        /* ======================================= */
+        .level-1-target {
+            width: 70px;
+            height: 70px;
+            background-color: transparent; /* 保持透明 */
+            background-image: url('crocodile.png'); /* 替換成您的圖片路徑 */
+            background-size: contain; /* 確保圖片縮放以適應元素 */
+			background-repeat: no-repeat; /* 只出現1隻 */
+            background-position: center; /* 圖形置中 */
+            border: none; /* 移除邊框 */
+        }
+        
+        /* ======================================= */
+        /* === 3. 關卡 2: 牧羊 (左鍵拖曳到柵欄內) === */
+        /* ======================================= */
+        #sheepPen {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 4px dashed brown;
+            background-color: #c9e2b1;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            padding: 5px;
+            border-radius: 10px;
+        }
+        .level-2-sheep {
+            width: 40px;
+            height: 40px;
+            background-color: transparent;
+            background-image: url('sheep.png'); /* 替換成您的圖片路徑 */
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border: none;
+            color: transparent;
+        }
+        .level-2-sheep[data-in-pen="true"] {
+            cursor: default;
+            opacity: 0.7;
+            position: static !important; /* 柵欄內的羊使用 flex 排列 */
+        }
+        
+        /* ======================================= */
+        /* === 4. 關卡 3: 寵物 (左鍵快速點兩下) === */
+        /* ======================================= */
+        .level-3-pet {
+            width: 70px;
+            height: 70px;            
+			background-color: transparent; /* 保持透明 */
+            background-image: url('cat.png'); /* 替換成您的圖片路徑 */
+            background-size: contain; /* 確保圖片縮放以適應元素 */
+			background-repeat: no-repeat; /* 只出現1隻 */
+            background-position: center; /* 圖形置中 */
+            border: none; /* 移除邊框 */
+        }
+        /* 嫌惡表情效果 */
+        .level-3-pet[data-clicked="true"] {
+            background-color: #ff8a80; /* 變紅 */
+            transform: rotate(-5deg);
+			width: 70px;
+            height: 70px;            
+			
+            background-image: url('cat-boring.png'); /* 替換成您的圖片路徑 */
+            background-size: contain; /* 確保圖片縮放以適應元素 */
+			background-repeat: no-repeat; /* 只出現1隻 */
+            background-position: center; /* 圖形置中 */
+            border: none; /* 移除邊框 */
+			
+        }
+        
+        /* ======================================= */
+        /* === 5. 關卡 4: 寶箱 (右鍵選單後左鍵點選) === */
+        /* ======================================= */
+        .level-4-chest {
+            width: 70px;
+            height: 70px;            
+			background-color: transparent; /* 保持透明 */
+            background-image: url('chest.png'); /* 替換成您的圖片路徑 */
+            background-size: contain; /* 確保圖片縮放以適應元素 */
+			background-repeat: no-repeat; /* 只出現1隻 */
+            background-position: center; /* 圖形置中 */
+            border: none; /* 移除邊框 */
+        }
+
+        /* 自訂右鍵選單樣式 */
+        #customContextMenu {
+            display: none;
+            position: fixed; /* 搭配 clientX/clientY（視窗座標），頁面捲動時才不會錯位 */
+            background-color: white;
+            border: 1px solid #38761d;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            font-size: 0.9em;
+            cursor: default;
+        }
+
+        .menu-item {
+            padding: 8px 15px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .menu-item:hover {
+            background-color: #e6f9e6;
+        }
+/* === 關卡 5: 捕魚 (框選拖曳) === */
+.level-5-fish {
+    width: 40px;  /* 原 50px，縮小為 80% */
+    height: 32px; /* 原 40px，縮小為 80% */
+    background-image: url('fish.png'); /* 替換成小魚圖片 */
+    background-size: contain;
+    background-repeat: no-repeat;
+    position: absolute;
+    transition: transform 0.2s;
+}
+
+/* 選中時的發光效果：明顯的金黃色光暈＋呼吸閃爍，讓學生清楚知道有框到 */
+.level-5-fish.selected {
+    transform: scale(1.25);
+    filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #ffd400) drop-shadow(0 0 14px #ff9800) brightness(1.25);
+    animation: fishGlow5 0.8s ease-in-out infinite alternate;
+    z-index: 2;
+}
+@keyframes fishGlow5 {
+    from { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px #ffd400) drop-shadow(0 0 10px #ff9800) brightness(1.15); }
+    to   { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px #ffd400) drop-shadow(0 0 20px #ff9800) brightness(1.35); }
+}
+
+/* 漁船 (目標區) */
+#fishingBoat {
+    position: absolute;
+    width: 180px;
+    height: 150px;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    background-image: url('boat.png'); /* 替換成漁船圖片 */
+    background-size: contain;
+    background-repeat: no-repeat;
+    border: 2px dashed #333; /* 輔助線 */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-weight: bold;
+}
+
+/* 滑鼠框選框 */
+#selectionRect {
+    position: absolute;
+    border: 1px solid #1a73e8;
+    background: rgba(26, 115, 232, 0.2);
+    pointer-events: none; /* 讓框框不干擾滑鼠事件 */
+    display: none;
+    z-index: 1000;
+}
+
+/* === 關卡 6: 裝水果禮盒 (Ctrl+點選後拖曳) === */
+.level-6-item {
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    border-radius: 0;
+    cursor: pointer;
+}
+/* 選中時的光暈效果 */
+.level-6-item.selected {
+    filter: drop-shadow(0 0 4px #fff176) drop-shadow(0 0 8px #ffb300);
+    transform: scale(1.1);
+    z-index: 5;
+}
+#fruitBox {
+    position: absolute;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 180px;
+    height: 330px;
+    box-sizing: border-box;
+    border: 5px solid #8d6e63;
+    border-radius: 12px;
+    background-color: #fff3e0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+    gap: 8px;
+    color: #5d4037;
+    font-weight: bold;
+}
+#fruitOrder {
+    width: 100%;
+    box-sizing: border-box;
+    background: white;
+    border: 2px dashed #bcaaa4;
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+.order-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0;
+}
+.order-icon {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+#fruitBoxHint {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3px dashed #a1887f;
+    border-radius: 8px;
+    color: #a1887f;
+    font-size: 0.9em;
+}
+#fruitBoxMsg {
+    min-height: 2.6em;
+    font-size: 0.85em;
+}
+
+/* === 關卡 7: 複製貼上冷笑話 === */
+#copyPasteArea {
+    display: flex;
+    gap: 14px;
+    height: 100%;
+    padding: 14px;
+    box-sizing: border-box;
+}
+#copySource {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 22px;
+    background: white;
+    border: 2px solid #b6d7a8;
+    border-radius: 10px;
+    padding: 14px;
+}
+.copy-row {
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    line-height: 1.6;
+    white-space: nowrap;
+    text-align: left;
+    color: #555;
+    user-select: text;   /* 遊戲區預設不能選字，這裡要開放 */
+    cursor: text;
+}
+.copy-row::selection, .copy-row *::selection {
+    background: #ffe082;
+}
+.copy-part {
+    font-weight: bold;
+    border-radius: 3px;
+}
+#pastePanel {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+}
+#cpRoundInfo {
+    font-weight: bold;
+    color: #38761d;
+}
+#jokeRef {
+    background: #fff8e1;
+    border: 2px dashed #f6b26b;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 1.05em;
+    line-height: 1.7;
+    word-break: break-all;
+}
+.ref-part {
+    font-weight: bold;
+    padding: 0 1px;
+}
+.ref-part.done {
+    background: #d9ead3;
+    text-decoration: underline;
+}
+#pasteBox {
+    flex: 1;
+    resize: none;
+    padding: 10px;
+    font-size: 1.1em;
+    font-family: inherit;
+    border: 3px solid #6aa84f;
+    border-radius: 8px;
+}
+#cpMsg {
+    min-height: 1.5em;
+    font-weight: bold;
+    font-size: 0.95em;
+}
+
+/* === 關卡 8: 細菌 KABOOM! === */
+.level-8-bacteria {
+    width: 50px;
+    height: 50px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    border-radius: 0;
+    cursor: crosshair;
+    transition: none;
+}
+.level-8-explosion {
+    position: absolute;
+    width: 40px;                       /* 爆炸圖寬度 40px，高度依比例 */
+    transform: translate(-50%, -50%);  /* 以細菌被點到時的中心為爆炸中心 */
+    pointer-events: none;
+    animation: explode8 0.5s ease-out forwards;
+}
+@keyframes explode8 {
+    0%   { opacity: 1; }
+    60%  { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* === 關卡 9: 找到電腦小偷並刪除（檔案總管） === */
+#explorer9 {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: #fff;
+    color: #222;
+    font-size: 15px;
+}
+#ex9Hint {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px;
+    background: #fff8e1;
+    border-bottom: 2px solid #f0c36d;
+    font-size: 1.15em;
+}
+.ex9-hint-thief { width: 50px; height: auto; }
+#ex9Target { color: #c62828; font-family: Consolas, monospace; font-size: 1.1em; }
+#ex9Round { margin-left: auto; font-weight: bold; color: #c62828; white-space: nowrap; }
+#ex9Bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: #f3f3f3;
+    border-bottom: 1px solid #ccc;
+}
+#ex9Bar button {
+    width: 38px;
+    height: 30px;
+    font-size: 1.1em;
+    cursor: pointer;
+    border: 1px solid #bbb;
+    background: #fff;
+    border-radius: 4px;
+}
+#ex9Bar button:disabled { opacity: 0.35; cursor: default; }
+#ex9Bar button img { width: 20px; height: 20px; object-fit: contain; display: block; margin: auto; pointer-events: none; position: relative; left: -10px; top: -5px; } /* 往左移 10px、往上移 5px 置中 */
+#ex9Addr {
+    flex: 1;
+    padding: 5px 10px;
+    border: 1px solid #bbb;
+    background: #fff;
+    border-radius: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#ex9Pane {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 8px;
+}
+#ex9Pane.ex9-list { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+.ex9-item { cursor: default; border: 1px solid transparent; border-radius: 3px; }
+.ex9-item:hover { background: #e5f3ff; }
+.ex9-item.selected { background: #cce8ff; border-color: #99d1ff; }
+.ex9-tile {
+    width: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 4px;
+    text-align: center;
+}
+.ex9-tile img { width: 64px; height: 64px; object-fit: contain; }
+.ex9-row { display: flex; align-items: center; gap: 10px; padding: 3px 8px; }
+.ex9-row img { width: 22px; height: 22px; object-fit: contain; }
+.ex9-row .ex9-type { margin-left: auto; color: #888; font-size: 0.9em; }
+.ex9-file {
+    width: 56px;
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.ex9-file img { max-width: 50px; max-height: 66px; }
+#ex9Msg { min-height: 1.4em; padding: 3px 12px; font-weight: bold; border-top: 1px solid #ddd; }
+#explorerMenu9, #mazeMenu10 {
+    position: fixed;
+    display: none;
+    background: #fff;
+    border: 1px solid #999;
+    box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.3);
+    z-index: 1000;
+    min-width: 130px;
+    padding: 3px 0;
+    font-size: 0.95em;
+}
+
+/* === 關卡 10: 迷宮救援（按住拖曳） === */
+#maze10 {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('bg_hell.jpg') center / cover no-repeat;
+    overflow: hidden;
+}
+.maze10-cell {
+    position: absolute;
+    background-image: url('stone_brick.png');
+    background-size: 50% 50%;
+    background-repeat: repeat;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.maze10-mark {
+    position: absolute;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+.maze10-rest  { background: rgba(80, 220, 120, 0.45); border: 2px dashed #b6ffc8; }
+.maze10-start { background: rgba(80, 160, 255, 0.40); border: 2px dashed #bcdcff; }
+.maze10-img {
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+}
+.maze10-dragon {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+#maze10Hero {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    cursor: grab;
+    z-index: 5;
+    filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+}
+#maze10Hero.dragging { cursor: grabbing; }
+#maze10Hero.sleep { transform: translate(-50%, -50%) rotate(90deg); }
+#maze10Hero.fall {
+    transition: transform 0.6s ease-in, opacity 0.6s ease-in;
+    transform: translate(-50%, 150%) scale(0.3);
+    opacity: 0;
+}
+#maze10Round {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    padding: 3px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #ffd54f;
+    font-weight: bold;
+    font-size: 14px;
+    z-index: 6;
+    pointer-events: none;
+}
+#maze10Msg {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    max-width: calc(100% - 200px);   /* 右上角留給輪數／秒數 */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 4px 14px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-weight: bold;
+    font-size: 15px;
+    white-space: nowrap;
+    z-index: 6;
+    pointer-events: none;
+}
+    </style>
+</head>
+<body>
+
+    <div id="startScreen" class="screen active">
+        <h1>滑鼠點擊練習挑戰</h1>
+
+        <div class="track-block track-basic">
+            <h2>初級關卡（第 1～5 關）</h2>
+            <button class="start-track" data-track="basic">挑戰初級關卡</button>
+            <p class="track-sub">或選擇單一關卡練習</p>
+            <div class="level-menu">
+                <button class="level-btn" data-level="1">關卡 1<br><small>打鱷魚（左鍵連擊）</small></button>
+                <button class="level-btn" data-level="2">關卡 2<br><small>牧羊（左鍵拖曳）</small></button>
+                <button class="level-btn" data-level="3">關卡 3<br><small>寵物（左鍵雙擊）</small></button>
+                <button class="level-btn" data-level="4">關卡 4<br><small>寶箱（右鍵選單）</small></button>
+                <button class="level-btn" data-level="5">關卡 5<br><small>捕魚（框選拖曳）</small></button>
+            </div>
+        </div>
+
+        <div class="track-block track-advanced">
+            <h2>進階關卡（第 6～10 關）</h2>
+            <button class="start-track" data-track="advanced">挑戰進階關卡</button>
+            <p class="track-sub">或選擇單一關卡練習</p>
+            <div class="level-menu">
+                <button class="level-btn" data-level="6">關卡 6<br><small>細菌 KABOOM!（點擊）</small></button>
+                <button class="level-btn" data-level="7">關卡 7<br><small>抓電腦小偷（檔案總管）</small></button>
+                <button class="level-btn" data-level="8">關卡 8<br><small>水果禮盒（Ctrl 多選）</small></button>
+                <button class="level-btn" data-level="9">關卡 9<br><small>冷笑話（複製貼上）</small></button>
+                <button class="level-btn" data-level="10">關卡 10<br><small>迷宮救援（按住拖曳）</small></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gameScreen" class="screen">
+	<h2 id="levelTitleDisplay" style="margin-top: 0; margin-bottom: 15px;"></h2>
+        <div id="infoBar">
+		
+            <div>剩餘時間: <span id="timer">30</span>s</div>
+            <div>總分: <span id="totalScore">0</span></div>
+            <div>關卡: <span id="currentLevel">1</span></div>
+        </div>
+        <div id="gameArea">
+            </div>
+        <div id="scoreEffect"></div>
+    </div>
+
+    <div id="endScreen" class="screen">
+        <h2 id="endTitle">挑戰結束！</h2>
+        <p><span id="finalScoreLabel">您的最終總分是</span>: <span id="finalScoreDisplay" style="font-size: 2em; color: #cc0000; font-weight: bold;">0</span></p>
+
+        <div id="rankingContainer">
+            <img id="medalImage" src="" alt="滑鼠等級獎牌" style="display: none;">
+            <img id="starImage" src="" alt="" style="display: none;">
+            <div id="rankingTitle"></div>
+            <p id="rankingComment"></p>
+        </div>
+
+        <button id="retryButton" style="display: none;">再練一次</button>
+        <button id="homeButton">回到首頁</button>
+    </div>
+
+    <div id="customContextMenu" style="display:none;"></div>
+
+
+    <script>
+        // =======================================
+        // === JavaScript 遊戲邏輯 (JS) ===
+        // =======================================
+
+        // --- 遊戲狀態變數 ---
+        let totalScore = 0;
+        let currentLevel = 1;
+        const levelTime = 25; // 每關 25 秒
+        // 特殊關卡時間（秒）：6 細菌 40 秒；7 小偷 3 輪 × 20 秒；8 水果 3 輪 × 20 秒；9 冷笑話 2 輪 × 30 秒；10 迷宮 2 輪 × 30 秒（都加換輪緩衝）
+        // 注意：第 6～10 關的關卡編號和程式函式名稱不同（函式名稱沿用最初的編號），對照見 startLevel()
+        const levelTimes = { 6: 40, 7: 65, 8: 65, 9: 65, 10: 65 };
+        let timeLeft = levelTime;
+        let timerInterval;
+        let levelActive = false; // 防止同一關被結束兩次（造成跳關、計時器重複）
+
+        // 在遊戲區內取得隨機位置：四邊都內縮 padding，且物件右邊不超過 maxRight
+        function randomPos(w, h, padding, maxRight = gameArea.clientWidth) {
+            const rangeX = Math.max(0, maxRight - w - padding * 2);
+            const rangeY = Math.max(0, gameArea.clientHeight - h - padding * 2);
+            return {
+                x: padding + Math.random() * rangeX,
+                y: padding + Math.random() * rangeY
+            };
+        }
+
+        // --- DOM 元素快取 ---
+        const startScreen = document.getElementById('startScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const endScreen = document.getElementById('endScreen');
+        const timerDisplay = document.getElementById('timer');
+        const totalScoreDisplay = document.getElementById('totalScore');
+        const currentLevelDisplay = document.getElementById('currentLevel');
+        const gameArea = document.getElementById('gameArea');
+        const scoreEffectDisplay = document.getElementById('scoreEffect');
+        const finalScoreDisplay = document.getElementById('finalScoreDisplay');
+        const levelTitleDisplay = document.getElementById('levelTitleDisplay'); 
+        
+        // 新增的成績評語 DOM
+        const medalImage = document.getElementById('medalImage');
+        const rankingTitle = document.getElementById('rankingTitle');
+        const rankingComment = document.getElementById('rankingComment');
+
+
+        // --- 遊戲流程控制 ---
+
+        // 切換畫面
+        function switchScreen(id) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(id).classList.add('active');
+        }
+
+        // --- 首頁：初級／進階挑戰、單關練習 ---
+        // 新關卡完成後，把關卡編號加進對應的 levels，並把首頁的「設計中」按鈕改成可點
+        const TRACKS = {
+            basic:    { name: '初級', levels: [1, 2, 3, 4, 5] },
+            advanced: { name: '進階', levels: [6, 7, 8, 9, 10] }
+        };
+        let currentTrack = 'basic';
+        let trackIndex = 0;          // 目前是該等級的第幾關（從 0 開始）
+        let practiceMode = false;   // true = 只玩單一關卡
+        let practiceLevel = 0;
+
+        function resetGameState() {
+            totalScore = 0;
+            totalScoreDisplay.textContent = 0;
+        }
+
+        // 挑戰初級或進階：依序玩完該等級的所有關卡
+        function startTrack(track) {
+            practiceMode = false;
+            currentTrack = track;
+            trackIndex = 0;
+            resetGameState();
+            currentLevel = TRACKS[track].levels[0];
+            switchScreen('gameScreen');
+            startLevel();
+        }
+
+        // 只練習單一關卡
+        function startPractice(level) {
+            practiceMode = true;
+            practiceLevel = level;
+            resetGameState();
+            currentLevel = level;
+            switchScreen('gameScreen');
+            startLevel();
+        }
+
+        document.querySelectorAll('.start-track').forEach(btn => {
+            btn.addEventListener('click', () => startTrack(btn.dataset.track));
+        });
+        document.querySelectorAll('.level-menu .level-btn:not([disabled])').forEach(btn => {
+            btn.addEventListener('click', () => startPractice(Number(btn.dataset.level)));
+        });
+        document.getElementById('retryButton').addEventListener('click', () => startPractice(practiceLevel));
+        document.getElementById('homeButton').addEventListener('click', () => location.reload());
+
+        // 獎牌等級門檻，依初級／進階分開。想調難易度改這裡即可。
+        const RANK_THRESHOLDS = {
+            basic: {               // 初級：第 1～5 關
+                silver: 500,
+                gold: 800,
+                master: 1000,
+                grandmaster: 1200
+            },
+            advanced: {            // 進階：第 6～10 關
+                silver: 1000,
+                gold: 1200,
+                master: 1500,
+                grandmaster: 1900
+            }
+        };
+
+        // 各等級自己的評語（沒列出的等級沿用下方預設評語）
+        const RANK_COMMENTS = {
+            advanced: {
+                'bronze.png':      '年輕的滑鼠修練者，加油吧!',
+                'silver.png':      '看來你已經入門了，還有關卡等著你突破!',
+                'gold.png':        '哦! 你已經具備挑戰我的資格了呢!',
+                'master.png':      '看來我們平分秋色，不過我還沒發揮真正的實力呢!',
+                'grandmaster.png': '怎..怎麼可能，你居然是宗師，我敗了!'
+            }
+        };
+
+        // 各等級自己的結算圖片：上方圖片（多張時隨機一張）＋下方星等
+        const RANK_PICTURES = {
+            advanced: {
+                'bronze.png':      { pics: ['level-1.png'], star: 'star1.png' },
+                'silver.png':      { pics: ['level-2.png'], star: 'star2.png' },
+                'gold.png':        { pics: ['level-3.png'], star: 'star3.png' },
+                'master.png':      { pics: ['level-4.png'], star: 'star4.png' },
+                'grandmaster.png': { pics: ['level-5A.png', 'level-5B.png', 'level-5C.png', 'level-5D.png'], star: 'star5.png' }
+            }
+        };
+
+        // 根據分數獲取等級、評語和圖片（該等級還沒有門檻時回傳 null）
+        function getScoreRanking(score, track) {
+            const r = getBaseRanking(score, track);
+            if (!r) return r;
+            const comments = RANK_COMMENTS[track];
+            if (comments && comments[r.image]) r.comment = comments[r.image];
+            const pics = RANK_PICTURES[track] && RANK_PICTURES[track][r.image];
+            if (pics) {
+                r.picture = pics.pics[Math.floor(Math.random() * pics.pics.length)];
+                r.star = pics.star;
+            }
+            return r;
+        }
+
+        function getBaseRanking(score, track) {
+            const t = RANK_THRESHOLDS[track];
+            if (!t) return null;
+            const prefix = TRACKS[track].name + '-';
+            if (score >= t.grandmaster) {
+                return {
+                    title: prefix + '宗師',
+                    comment: '你是電競選手嗎? 不然為什麼手速這麼快?',
+                    color: '#800080', // 紫色
+                    image: 'grandmaster.png' 
+                };
+            } else if (score >= t.master) {
+                return {
+                    title: prefix + '大師',
+                    comment: '太厲害了，你是怎麼練的阿，比老師還強',
+                    color: '#0000ff', // 藍色
+                    image: 'master.png'
+                };
+            } else if (score >= t.gold) {
+                return {
+                    title: prefix + '金牌-熟練',
+                    comment: '不錯哦，看來你已經是一位滑鼠高手',
+                    color: '#ffd700', // 金色
+                    image: 'gold.png'
+                };
+            } else if (score >= t.silver) {
+                return {
+                    title: prefix + '銀牌-入門',
+                    comment: '不錯哦，看來你進步很多',
+                    color: '#c0c0c0', // 銀色
+                    image: 'silver.png'
+                };
+            } else {
+                return {
+                    title: prefix + '銅牌-新手',
+                    comment: '你還有很大的進步空間，加油!',
+                    color: '#a0522d', // 棕色
+                    image: 'bronze.png'
+                };
+            }
+        }
+
+        // 開始一個關卡
+        function startLevel() {
+            levelActive = true;
+            gameArea.style.pointerEvents = '';
+            timeLeft = levelTimes[currentLevel] || levelTime;
+            timerDisplay.textContent = timeLeft;
+            currentLevelDisplay.textContent = practiceMode
+                ? `${currentLevel}（練習）`
+                : `${currentLevel}（${TRACKS[currentTrack].name} ${trackIndex + 1} / ${TRACKS[currentTrack].levels.length}）`;
+            gameArea.innerHTML = ''; // 清空遊戲區
+            gameScreen.dataset.level = currentLevel; // 設置 level 屬性，用於 CSS
+
+            // 根據關卡呼叫不同的遊戲邏輯
+            let title = '';
+            switch (currentLevel) {
+                case 1:
+				    title = '關卡 1: 打鱷魚（左鍵連擊）';
+                    level1_WhackAMole();
+                    break;
+                case 2:
+				    title = '關卡 2: 牧羊（左鍵拖曳）';
+                    level2_DragAndDrop();
+                    break;
+                case 3:
+				    title = '關卡 3: 寵物（左鍵雙擊）';
+                    level3_DoubleClick();
+                    break;
+                case 4:
+				    title = '關卡 4: 寶箱（右鍵選單後左鍵）';
+                    level4_ContextClick();
+                    break;
+				case 5: // 新增第五關
+                    title = '關卡 5: 捕魚（框選後拖曳）';
+                    level5_Fishing(); // 確保你有定義這個函式
+                    break;
+                // 第 6～10 關：關卡編號 ≠ 函式名稱編號（關卡順序調整過）
+                case 6:
+                    title = '關卡 6: 細菌 KABOOM!（點擊消滅）';
+                    level8_Bacteria();
+                    break;
+                case 7:
+                    title = '關卡 7: 找到電腦小偷並刪除（檔案總管）';
+                    level9_Explorer();
+                    break;
+                case 8:
+                    title = '關卡 8: 裝水果禮盒（Ctrl+點選後拖曳）';
+                    level6_FruitBox();
+                    break;
+                case 9:
+                    title = '關卡 9: 複製貼上冷笑話';
+                    level7_CopyPaste();
+                    break;
+                case 10:
+                    title = '關卡 10: 迷宮救援（按住左鍵拖曳）';
+                    level10_Maze();
+                    break;
+                default:
+                    endGame();
+                    return;
+            }
+            levelTitleDisplay.textContent = title; // 更新關卡標題
+            // 啟動計時器
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        // 更新計時器
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.textContent = timeLeft;
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                endLevel();
+            }
+        }
+
+        // 結束一個關卡
+        function endLevel() {
+            if (!levelActive) return; // 已經結束過了
+            levelActive = false;
+            clearInterval(timerInterval);
+            gameArea.style.pointerEvents = 'none'; // 等待下一關的 2 秒內不能再得分/扣分
+            // 停止所有當前關卡的活動
+            switch (currentLevel) {
+                case 1: stopLevel1(); break;
+                case 2: stopLevel2(); break;
+                case 3: stopLevel3(); break;
+                case 4: stopLevel4(); break;
+				case 5: stopLevel5(); break;
+                case 6: stopLevel8(); break;   // 細菌
+                case 7: stopLevel9(); break;   // 小偷
+                case 8: stopLevel6(); break;   // 水果
+                case 9: stopLevel7(); break;   // 冷笑話
+                case 10: stopLevel10(); break;
+            }
+
+            // 單關練習：直接顯示這一關的成績，不進入下一關
+            if (practiceMode) {
+                setTimeout(showPracticeResult, 1000);
+                return;
+            }
+
+            // 進入同一等級的下一關，沒有下一關就結束
+            const levels = TRACKS[currentTrack].levels;
+            trackIndex++;
+            if (trackIndex < levels.length) {
+                const finishedLevel = currentLevel;
+                currentLevel = levels[trackIndex];
+                // 給予 2 秒緩衝，然後開始下一關
+                setTimeout(() => {
+                    alert(`關卡 ${finishedLevel} 結束！總分：${totalScore}，準備進入關卡 ${currentLevel}`);
+                    startLevel();
+                }, 2000);
+            } else {
+                endGame();
+            }
+        }
+
+        // 單關練習結束畫面（不評等級，因為等級門檻是以整個等級的總分設計的）
+        function showPracticeResult() {
+            document.getElementById('endTitle').textContent = `關卡 ${practiceLevel} 練習結束！`;
+            document.getElementById('finalScoreLabel').textContent = '本關得分';
+            finalScoreDisplay.textContent = totalScore;
+            document.getElementById('rankingContainer').style.display = 'none';
+            document.getElementById('retryButton').style.display = '';
+            switchScreen('endScreen');
+        }
+
+        // 結束遊戲
+        function endGame() {
+            document.getElementById('endTitle').textContent = `${TRACKS[currentTrack].name}關卡挑戰結束！`;
+            document.getElementById('finalScoreLabel').textContent = '您的最終總分是';
+            document.getElementById('rankingContainer').style.display = '';
+            document.getElementById('retryButton').style.display = 'none';
+            finalScoreDisplay.textContent = totalScore;
+            
+            // 根據分數計算等級和評語
+            const ranking = getScoreRanking(totalScore, currentTrack);
+
+            if (ranking) {
+                rankingTitle.textContent = ranking.title;
+                rankingTitle.style.color = ranking.color;
+                rankingComment.textContent = ranking.comment;
+                // 顯示獎牌圖片 (假設圖檔存在)
+                medalImage.src = ranking.picture || ranking.image;
+                medalImage.style.display = 'block';
+                const starImage = document.getElementById('starImage');
+                if (ranking.star) {
+                    starImage.src = ranking.star;
+                    starImage.style.display = 'block';
+                } else {
+                    starImage.style.display = 'none';
+                }
+            } else {
+                // 這個等級還沒有門檻：只顯示分數
+                rankingTitle.textContent = `${TRACKS[currentTrack].name}等級評定設計中`;
+                rankingTitle.style.color = '#666';
+                rankingComment.textContent = '先記下你的分數，等級門檻完成後就能評等囉！';
+                medalImage.style.display = 'none';
+            }
+
+            switchScreen('endScreen');
+        }
+
+        // 更新分數並顯示效果
+        // 剩餘時間加分：每輪剩下的整秒數 × 5
+        function timeBonus(roundTime, usedSec) {
+            return Math.max(0, Math.floor(roundTime - usedSec)) * 5;
+        }
+
+        function updateScore(points) {
+            totalScore += points;
+            totalScoreDisplay.textContent = totalScore;
+
+            // 顯示得分/扣分效果
+            scoreEffectDisplay.textContent = (points > 0 ? '+' : '') + points;
+            scoreEffectDisplay.style.color = points >= 0 ? 'green' : 'red';
+            scoreEffectDisplay.style.opacity = 1;
+
+            // 短暫顯示後隱藏
+            setTimeout(() => {
+                scoreEffectDisplay.style.opacity = 0;
+            }, 500);
+        }
+
+        // =======================================
+        // === 關卡 1: 滑鼠左鍵點擊練習（打鱷魚） ===
+        // =======================================
+        let spawnInterval1;
+        let targetsSpawned1 = 0;
+        const totalTargets1 = 15;
+
+        function createTarget1() {
+            const { x, y } = randomPos(70, 70, 30); // 鱷魚 70x70，四邊內縮 30 像素
+
+            const target = document.createElement('div');
+            target.className = 'game-target level-1-target';
+            target.style.left = `${x}px`;
+            target.style.top = `${y}px`;
+            target.dataset.spawnTime = Date.now();
+
+            const lifeTime = Math.random() * 1000 + 1500; // 1.5 到 2.5 秒
+            
+            const disappearanceTimer = setTimeout(() => {
+                if (gameArea.contains(target)) {
+                    updateScore(-5);
+                    target.remove();
+                }
+            }, lifeTime);
+            
+            target.addEventListener('click', (event) => {
+                event.stopPropagation();
+                clearTimeout(disappearanceTimer);
+                const timeElapsed = Date.now() - parseInt(target.dataset.spawnTime);
+                let points = 0;
+
+                // 根據使用者要求調整分數邏輯
+                if (timeElapsed <= 1000) { // 1 秒內 (1000ms)
+                    points = 20;
+                } else if (timeElapsed <= 1500) { // 1.5 秒內 (1500ms)
+                    points = 10;
+                } else if (timeElapsed <= 2000) { // 2 秒內 (2000ms)
+                    points = 5;
+                } else {
+                    points = 0; // 超過 2 秒得 0 分
+                }
+
+                updateScore(points);
+                target.remove();
+            });
+
+            gameArea.appendChild(target);
+        }
+
+        function level1_WhackAMole() {
+            targetsSpawned1 = 0;
+            spawnInterval1 = setInterval(() => {
+                if (targetsSpawned1 < totalTargets1 && timeLeft > 0) {
+                    createTarget1();
+                    targetsSpawned1++;
+                } else if (timeLeft <= 0) {
+                    clearInterval(spawnInterval1);
+                }
+            }, 2000); // 每 2 秒產生一隻
+        }
+
+        function stopLevel1() {
+            clearInterval(spawnInterval1);
+            // 移除剩下的鱷魚，牠們的消失計時器就不會在下一關前繼續扣分
+            gameArea.querySelectorAll('.level-1-target').forEach(t => t.remove());
+        }
+
+
+        // =======================================
+        // === 關卡 2: 滑鼠左鍵拖曳練習 (拖曳牧羊) ===
+        // =======================================
+        const totalSheep2 = 15;
+        let sheepInPen2 = 0;
+        let sheepElements2 = [];
+
+        let draggingSheep2 = null; 
+        let offsetX2, offsetY2;
+
+        function checkLevel2Completion() {
+            if (levelActive && sheepInPen2 === totalSheep2) {
+                const bonusScore = timeLeft * 10;
+                updateScore(bonusScore);
+                clearInterval(timerInterval);
+                endLevel();
+            }
+        }
+
+        function createSheep2() {
+            // 羊只出現在柵欄左邊（保留 20px 間距），視窗變窄時也不會生在柵欄上
+            const pen = document.getElementById('sheepPen');
+            const maxRight = pen.offsetLeft - 20;
+            for (let i = 0; i < totalSheep2; i++) {
+                const sheep = document.createElement('div');
+                sheep.className = 'game-target level-2-sheep';
+                const { x, y } = randomPos(40, 40, 20, maxRight);
+                sheep.style.left = `${x}px`;
+                sheep.style.top = `${y}px`;
+                sheep.dataset.inPen = 'false';
+                
+                sheep.addEventListener('mousedown', startDrag2);
+                
+                gameArea.appendChild(sheep);
+                sheepElements2.push(sheep);
+            }
+        }
+
+        function createFence2() {
+            const fence = document.createElement('div');
+            fence.id = 'sheepPen';
+            gameArea.appendChild(fence);
+        }
+
+        function startDrag2(e) {
+            if (e.button !== 0 || e.target.dataset.inPen === 'true') return;
+            
+            draggingSheep2 = e.target;
+            draggingSheep2.style.zIndex = 10;
+            
+            const rect = draggingSheep2.getBoundingClientRect();
+            offsetX2 = e.clientX - rect.left;
+            offsetY2 = e.clientY - rect.top;
+            
+            document.addEventListener('mousemove', dragMove2);
+            document.addEventListener('mouseup', dragEnd2);
+        }
+
+        function dragMove2(e) {
+            if (!draggingSheep2) return;
+            
+            let newX = e.clientX - gameArea.getBoundingClientRect().left - offsetX2;
+            let newY = e.clientY - gameArea.getBoundingClientRect().top - offsetY2;
+
+            newX = Math.max(0, Math.min(newX, gameArea.clientWidth - draggingSheep2.clientWidth));
+            newY = Math.max(0, Math.min(newY, gameArea.clientHeight - draggingSheep2.clientHeight));
+
+            draggingSheep2.style.left = `${newX}px`;
+            draggingSheep2.style.top = `${newY}px`;
+        }
+
+        function dragEnd2() {
+            if (!draggingSheep2) return;
+
+            const sheepRect = draggingSheep2.getBoundingClientRect();
+            const pen = document.getElementById('sheepPen');
+            const penRect = pen.getBoundingClientRect();
+
+            if (sheepRect.left < penRect.right && sheepRect.right > penRect.left &&
+                sheepRect.top < penRect.bottom && sheepRect.bottom > penRect.top) {
+                
+                if (draggingSheep2.dataset.inPen === 'false') {
+                    draggingSheep2.dataset.inPen = 'true';
+                    sheepInPen2++;
+                    updateScore(15);
+                    
+                    // 視覺效果：羊固定在柵欄內
+                    draggingSheep2.style.position = 'static';
+                    pen.appendChild(draggingSheep2);
+                    
+                    checkLevel2Completion();
+                }
+            }
+            
+            draggingSheep2.style.zIndex = 1;
+            draggingSheep2 = null;
+            document.removeEventListener('mousemove', dragMove2);
+            document.removeEventListener('mouseup', dragEnd2);
+        }
+
+        function level2_DragAndDrop() {
+            sheepInPen2 = 0;
+            sheepElements2 = [];
+            createFence2();
+            createSheep2();
+        }
+
+        function stopLevel2() {
+            document.removeEventListener('mousemove', dragMove2);
+            document.removeEventListener('mouseup', dragEnd2);
+            sheepElements2.forEach(sheep => sheep.removeEventListener('mousedown', startDrag2));
+            sheepElements2 = [];
+        }
+
+
+        // =======================================
+        // === 關卡 3: 滑鼠雙擊練習 (寵物呼喚) ===
+        // =======================================
+        // 根據使用者要求調整寵物總數為 10 隻
+        const totalPets3 = 10; 
+        let petsCalled3 = 0;
+        let level3SpawnInterval;
+        let petElements3 = [];
+
+        function checkLevel3Completion() {
+            if (levelActive && petsCalled3 === totalPets3) {
+                const bonusScore = timeLeft * 10;
+                updateScore(bonusScore);
+                clearInterval(timerInterval);
+                endLevel();
+            }
+        }
+
+        function createPet3() {
+            const pet = document.createElement('div');
+            pet.className = 'game-target level-3-pet';
+            // 寵物 70x70（原本誤用 50），成功時會放大 1.5 倍，所以內縮多一點
+            const { x, y } = randomPos(70, 70, 40);
+            pet.style.left = `${x}px`;
+            pet.style.top = `${y}px`;
+            
+            pet.dataset.clickCount = '0';
+            pet.dataset.lastClickTime = '0';
+            pet.dataset.isHappy = 'false';
+
+            pet.addEventListener('click', handlePetClick3);
+            
+            gameArea.appendChild(pet);
+            petElements3.push(pet);
+        }
+
+        function handlePetClick3(e) {
+            const pet = e.currentTarget;
+            const now = Date.now();
+            const lastClickTime = parseInt(pet.dataset.lastClickTime);
+            const clickDuration = now - lastClickTime;
+            
+            if (pet.dataset.isHappy === 'true') return;
+
+            if (pet.dataset.clickCount === '1' && clickDuration <= 700) {
+                // 成功的雙擊
+                pet.dataset.isHappy = 'true';
+                petsCalled3++;
+                updateScore(20);
+
+                pet.style.opacity = '0';
+                pet.style.transform = 'scale(1.5)';
+                
+                setTimeout(() => {
+                    pet.remove();
+                    checkLevel3Completion();
+                }, 500);
+
+            } else if (pet.dataset.clickCount === '0' || clickDuration > 700) {
+                // 第一次點擊 或 點擊間隔太長
+                pet.dataset.clickCount = '1';
+                pet.dataset.lastClickTime = now;
+
+                // 嫌惡表情效果
+                pet.dataset.clicked = 'true'; 
+
+                setTimeout(() => {
+                    if (pet.dataset.clickCount === '1' && pet.dataset.isHappy === 'false') {
+                        pet.dataset.clickCount = '0';
+                        pet.dataset.clicked = 'false'; // 移除嫌惡效果
+                    }
+                }, 700);
+            }
+        }
+
+        function level3_DoubleClick() {
+            petsCalled3 = 0;
+            petElements3 = [];
+            let petsSpawned = 0;
+
+            level3SpawnInterval = setInterval(() => {
+                if (petsSpawned < totalPets3 && timeLeft > 0) {
+                    createPet3();
+                    petsSpawned++;
+                } else if (timeLeft <= 0) {
+                    clearInterval(level3SpawnInterval);
+                }
+            }, 2000); 
+        }
+
+        function stopLevel3() {
+            clearInterval(level3SpawnInterval);
+            petElements3.forEach(pet => pet.removeEventListener('click', handlePetClick3));
+            petElements3 = [];
+        }
+
+
+        // =======================================
+        // === 關卡 4: 右鍵選單後再點左鍵 (寶箱) ===
+        // =======================================
+        const totalChests4 = 15;
+        let chestsOpened4 = 0;
+        let level4SpawnInterval;
+        let chestElements4 = [];
+
+        const menuOptions4 = [
+            { text: "用鑰匙打開", correct: true },
+            { text: "對寶箱揮拳", correct: false },
+            { text: "對寶箱講一個笑話", correct: false }
+        ];
+
+        function createCustomMenu4() {
+            let menu = document.getElementById('customContextMenu');
+            if (!menu) {
+                // 應該已經在 HTML 中定義，此處為防範
+                menu = document.createElement('div');
+                menu.id = 'customContextMenu';
+                document.body.appendChild(menu);
+            }
+            return menu;
+        }
+
+        function handleMenuClick4(e) {
+            const menuItem = e.currentTarget;
+            const isCorrect = menuItem.dataset.correct === 'true';
+            const activeChestId = menuItem.closest('#customContextMenu').dataset.targetId;
+            const chest = document.getElementById(activeChestId);
+
+            if (!chest) { hideCustomMenu4(); return; }
+
+            if (isCorrect) {
+                chestsOpened4++;
+                updateScore(20);
+                chest.style.backgroundColor = 'gold'; // 開啟成功
+				chest.style.backgroundImage = 'url("chest-open.png")'; 
+            } else {
+                updateScore(-5);
+                chest.style.backgroundColor = 'red'; // 選錯扣分
+				chest.style.backgroundImage = 'url("chest-monster.png")'; 
+            }
+
+            chest.removeEventListener('contextmenu', handleChestRightClick4);
+            chest.style.pointerEvents = 'none';
+            
+            setTimeout(() => {
+                chest.remove();
+                checkLevel4Completion();
+            }, 500);
+
+            hideCustomMenu4();
+        }
+
+        function showCustomMenu4(e, chest) {
+            e.preventDefault();
+            
+            const menu = createCustomMenu4();
+            menu.innerHTML = '';
+            
+            // 隨機排列選項
+            // Fisher-Yates 洗牌（複製一份，不改動原本的陣列）
+            const shuffledOptions = [...menuOptions4];
+            for (let i = shuffledOptions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffledOptions[i], shuffledOptions[j]] = [shuffledOptions[j], shuffledOptions[i]];
+            }
+
+            shuffledOptions.forEach((option) => {
+                const item = document.createElement('div');
+                item.className = 'menu-item';
+                item.textContent = option.text;
+                item.dataset.correct = option.correct;
+                item.addEventListener('click', handleMenuClick4);
+                menu.appendChild(item);
+            });
+
+            // 先顯示才量得到大小；靠近視窗右/下緣時往內移，避免選單超出畫面
+            menu.style.display = 'block';
+            const mx = Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 5);
+            const my = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 5);
+            menu.style.left = `${Math.max(0, mx)}px`;
+            menu.style.top = `${Math.max(0, my)}px`;
+            menu.dataset.targetId = chest.id;
+        }
+
+        function hideCustomMenu4() {
+            const menu = document.getElementById('customContextMenu');
+            if (menu) {
+                menu.style.display = 'none';
+                menu.removeAttribute('data-target-id');
+            }
+        }
+
+        function handleChestRightClick4(e) {
+            showCustomMenu4(e, e.currentTarget);
+        }
+
+        function checkLevel4Completion() {
+            if (levelActive && chestsOpened4 === totalChests4) {
+                const bonusScore = timeLeft * 10;
+                updateScore(bonusScore);
+                clearInterval(timerInterval);
+                endLevel();
+            }
+        }
+
+        function createChest4() {
+            const chest = document.createElement('div');
+            chest.className = 'game-target level-4-chest';
+            chest.id = `chest-${Date.now() + Math.random()}`;
+            const { x, y } = randomPos(70, 70, 50); // 寶箱 70x70（原本誤用 50），四邊內縮 50
+            chest.style.left = `${x}px`;
+            chest.style.top = `${y}px`;
+            
+            chest.addEventListener('contextmenu', handleChestRightClick4);
+            
+            gameArea.appendChild(chest);
+            chestElements4.push(chest);
+        }
+
+        function level4_ContextClick() {
+            chestsOpened4 = 0;
+            chestElements4 = [];
+            document.addEventListener('click', hideCustomMenu4);
+
+            let chestsSpawned = 0;
+            level4SpawnInterval = setInterval(() => {
+                if (chestsSpawned < totalChests4 && timeLeft > 0) {
+                    createChest4();
+                    chestsSpawned++;
+                } else if (timeLeft <= 0) {
+                    clearInterval(level4SpawnInterval);
+                }
+            }, 1500); // 原本 2 秒一個，25 秒內只會出現 12 個，永遠開不滿 15 個拿不到加分
+        }
+
+        function stopLevel4() {
+            clearInterval(level4SpawnInterval);
+            document.removeEventListener('click', hideCustomMenu4);
+            
+            chestElements4.forEach(chest => chest.removeEventListener('contextmenu', handleChestRightClick4));
+            chestElements4 = [];
+            
+            hideCustomMenu4();
+        }
+		
+		
+		// =======================================
+// === 關卡 5: 框選與群組拖曳 (捕魚) ===
+// =======================================
+let level5_isSelecting = false;
+let level5_isDragging = false;
+let startX, startY;
+let lastDragX, lastDragY;
+let selectedFish = [];
+let allFishInWave = [];
+let waveStartTime;
+
+function level5_Fishing() {
+    gameArea.innerHTML = ''; // 清空
+    createSelectionRect();
+    createBoat();
+    spawnFishWave();
+    
+    // 綁定滑鼠事件到 gameArea
+    gameArea.addEventListener('mousedown', startSelection);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', endAction);
+}
+
+function createSelectionRect() {
+    const rect = document.createElement('div');
+    rect.id = 'selectionRect';
+    gameArea.appendChild(rect);
+}
+
+function createBoat() {
+    const boat = document.createElement('div');
+    boat.id = 'fishingBoat';
+    boat.innerHTML = '漁船 (拖運區)';
+    gameArea.appendChild(boat);
+}
+
+function spawnFishWave() {
+    allFishInWave = [];
+    selectedFish = [];
+    const fishCount = Math.floor(Math.random() * 3) + 3; // 3-5隻
+    waveStartTime = Date.now();
+    // 左側水池：不超過遊戲區一半，也不碰到漁船
+    const boat = document.getElementById('fishingBoat');
+    const maxRight = Math.min(gameArea.clientWidth * 0.5, boat.offsetLeft - 20);
+
+    // 水池範圍（原本：四邊留 20px），再整體內縮 20%（上下左右各縮 10%）
+    const FISH_W = 40, FISH_H = 32;     // 需與 CSS .level-5-fish 尺寸一致
+    const POOL_SHRINK = 0.2;            // 內縮比例，想調整範圍改這裡即可
+    const poolLeft = 20, poolRight = maxRight - 20;
+    const poolTop = 20, poolBottom = gameArea.clientHeight - 20;
+    const insetX = (poolRight - poolLeft) * POOL_SHRINK / 2;
+    const insetY = (poolBottom - poolTop) * POOL_SHRINK / 2;
+    const areaLeft = poolLeft + insetX, areaRight = poolRight - insetX;
+    const areaTop = poolTop + insetY, areaBottom = poolBottom - insetY;
+
+    for (let i = 0; i < fishCount; i++) {
+        const fish = document.createElement('div');
+        fish.className = 'game-target level-5-fish';
+        const x = areaLeft + Math.random() * Math.max(0, areaRight - areaLeft - FISH_W);
+        const y = areaTop + Math.random() * Math.max(0, areaBottom - areaTop - FISH_H);
+        fish.style.left = `${x}px`;
+        fish.style.top = `${y}px`;
+        gameArea.appendChild(fish);
+        allFishInWave.push(fish);
+    }
+}
+
+function startSelection(e) {
+    if (e.button !== 0) return;
+    const rect = gameArea.getBoundingClientRect();
+    startX = e.clientX - rect.left;
+    startY = e.clientY - rect.top;
+
+    // 檢查點擊的是否是已經選中的魚 (準備拖曳)
+    if (e.target.classList.contains('selected')) {
+        level5_isDragging = true;
+        lastDragX = e.clientX;
+        lastDragY = e.clientY;
+    } else {
+        // 開始新的框選
+        level5_isSelecting = true;
+        selectedFish.forEach(f => f.classList.remove('selected'));
+        selectedFish = [];
+        const selRect = document.getElementById('selectionRect');
+        selRect.style.display = 'block';
+        selRect.style.width = '0px';
+        selRect.style.height = '0px';
+    }
+}
+
+function handleMove(e) {
+    const rect = gameArea.getBoundingClientRect();
+    const curX = e.clientX - rect.left;
+    const curY = e.clientY - rect.top;
+
+    if (level5_isSelecting) {
+        const selRect = document.getElementById('selectionRect');
+        const x = Math.min(curX, startX);
+        const y = Math.min(curY, startY);
+        const w = Math.abs(curX - startX);
+        const h = Math.abs(curY - startY);
+
+        selRect.style.left = x + 'px';
+        selRect.style.top = y + 'px';
+        selRect.style.width = w + 'px';
+        selRect.style.height = h + 'px';
+
+        // 即時計算有哪些魚被框住
+        allFishInWave.forEach(fish => {
+            const fRect = {
+                l: fish.offsetLeft,
+                t: fish.offsetTop,
+                r: fish.offsetLeft + fish.offsetWidth,
+                b: fish.offsetTop + fish.offsetHeight
+            };
+            if (fRect.l > x && fRect.r < x + w && fRect.t > y && fRect.b < y + h) {
+                fish.classList.add('selected');
+            } else {
+                fish.classList.remove('selected');
+            }
+        });
+    } else if (level5_isDragging) {
+        // 拖曳所有選中的魚
+        // 用 clientX 差值（movementX 在縮放/高 DPI 螢幕下會和游標不同步）
+        let dx = e.clientX - lastDragX;
+        let dy = e.clientY - lastDragY;
+        lastDragX = e.clientX;
+        lastDragY = e.clientY;
+        // 整群魚一起限制在遊戲區內，避免被拖出邊界後看不到、救不回來
+        selectedFish.forEach(fish => {
+            dx = Math.max(-fish.offsetLeft, Math.min(dx, gameArea.clientWidth - fish.offsetWidth - fish.offsetLeft));
+            dy = Math.max(-fish.offsetTop, Math.min(dy, gameArea.clientHeight - fish.offsetHeight - fish.offsetTop));
+        });
+        selectedFish.forEach(fish => {
+            fish.style.left = (fish.offsetLeft + dx) + 'px';
+            fish.style.top = (fish.offsetTop + dy) + 'px';
+        });
+    }
+}
+
+function endAction(e) {
+    if (level5_isSelecting) {
+        level5_isSelecting = false;
+        document.getElementById('selectionRect').style.display = 'none';
+        selectedFish = allFishInWave.filter(f => f.classList.contains('selected'));
+    } else if (level5_isDragging) {
+        level5_isDragging = false;
+        checkFishingScore(e);
+    }
+}
+
+function checkFishingScore(e) {
+    const boat = document.getElementById('fishingBoat').getBoundingClientRect();
+    // 檢查選中的魚是否都在船內 (以滑鼠放開的位置判定)
+    if (e.clientX > boat.left && e.clientX < boat.right && e.clientY > boat.top && e.clientY < boat.bottom) {
+        const timeSpent = (Date.now() - waveStartTime) / 1000;
+        let points = 0;
+
+        // 檢查是否有漏選
+        if (selectedFish.length < allFishInWave.length) {
+            updateScore(-5);
+            alert("有魚漏掉了！扣5分");
+        } else {
+            if (timeSpent <= 4) points = 25;
+            else if (timeSpent <= 5) points = 20;
+            else if (timeSpent <= 6) points = 15;
+            else points = 5;
+            
+            updateScore(points);
+        }
+
+        // 清理並進入下一波或結束
+        allFishInWave.forEach(f => f.remove());
+        spawnFishWave(); 
+    }
+}
+
+function stopLevel5() {
+    gameArea.removeEventListener('mousedown', startSelection);
+    window.removeEventListener('mousemove', handleMove);
+    window.removeEventListener('mouseup', endAction);
+}
+
+
+// =======================================
+// === 關卡 6: 裝水果禮盒 (Ctrl+點選後拖曳) ===
+// =======================================
+// ratio = 圖片高 / 寬，寬度固定 50px，高度依圖片比例
+const FRUITS6 = {
+    apple:     { name: '蘋果', img: 'fruit_apple.png',     ratio: 550 / 526 },
+    banana:    { name: '香蕉', img: 'fruit_banana.png',    ratio: 520 / 504 },
+    pineapple: { name: '鳳梨', img: 'fruit_pineapple.png', ratio: 728 / 456 },
+    grape:     { name: '葡萄', img: 'fruit_grape.png',     ratio: 590 / 468 },
+    guava:     { name: '芭樂', img: 'fruit_guava.png',     ratio: 1 }
+};
+const BUG6 = { img: 'fruit_bug.png', ratio: 1 };
+const ROUNDS6 = 3;        // 共 3 輪
+const ROUND_TIME6 = 20;   // 每輪 20 秒，超過不計分
+const FRUIT_EACH6 = 10;   // 每種水果 10 個
+const BUGS6 = 5;          // 5 隻蟲
+const ITEM_W6 = 50;       // 物件寬度
+
+let round6 = 0;
+let roundStart6 = 0;
+let roundActive6 = false;
+let roundTimer6 = null;
+let nextRoundTimer6 = null;
+let order6 = {};              // 本輪需求，例如 { apple: 2, grape: 1, guava: 3 }
+let items6 = [];
+let selected6 = new Set();
+let dragging6 = false;
+let dragMoved6 = false;
+let dragItem6 = null;
+let dragLastX6, dragLastY6;
+let dragOrigin6 = new Map();  // 拖曳前的位置，裝錯時放回原位
+
+function shuffle6(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function level6_FruitBox() {
+    round6 = 0;
+    const box = document.createElement('div');
+    box.id = 'fruitBox';
+    box.innerHTML = '<div id="fruitRoundInfo"></div><div id="fruitOrder"></div>' +
+        '<div id="fruitBoxHint">按住 Ctrl 點選水果<br>再拖曳到這裡</div><div id="fruitBoxMsg"></div>';
+    gameArea.appendChild(box);
+
+    gameArea.addEventListener('mousedown', level6MouseDown);
+    window.addEventListener('mousemove', level6MouseMove);
+    window.addEventListener('mouseup', level6MouseUp);
+    startRound6();
+}
+
+// 隨機挑 3 種水果，每種 1~3 個，總數小於 8
+function makeOrder6() {
+    const types = shuffle6(Object.keys(FRUITS6)).slice(0, 3);
+    let counts;
+    do {
+        counts = types.map(() => 1 + Math.floor(Math.random() * 3));
+    } while (counts.reduce((a, b) => a + b, 0) >= 8);
+    const order = {};
+    types.forEach((t, i) => order[t] = counts[i]);
+    return order;
+}
+
+function startRound6() {
+    round6++;
+    if (round6 > ROUNDS6) {
+        endLevel(); // 全部輪數結束
+        return;
+    }
+    items6.forEach(it => it.el.remove());
+    items6 = [];
+    selected6.clear();
+
+    order6 = makeOrder6();
+    renderOrder6();
+    spawnItems6();
+    setBoxMsg6('', false);
+
+    roundStart6 = Date.now();
+    roundActive6 = true;
+    updateRoundInfo6();
+    clearInterval(roundTimer6);
+    roundTimer6 = setInterval(() => {
+        updateRoundInfo6();
+        if (roundRemaining6() <= 0) finishRound6(false, '時間到！這一輪不計分');
+    }, 250);
+}
+
+function roundRemaining6() {
+    return ROUND_TIME6 - (Date.now() - roundStart6) / 1000;
+}
+
+function updateRoundInfo6() {
+    const sec = Math.max(0, Math.ceil(roundRemaining6()));
+    document.getElementById('fruitRoundInfo').textContent = `第 ${round6} / ${ROUNDS6} 輪　剩 ${sec} 秒`;
+}
+
+function finishRound6(success, msg) {
+    if (!roundActive6) return;
+    roundActive6 = false;
+    dragging6 = false;
+    clearInterval(roundTimer6);
+    clearSelection6();
+    setBoxMsg6(msg, success);
+    nextRoundTimer6 = setTimeout(startRound6, 1200);
+}
+
+function renderOrder6() {
+    const el = document.getElementById('fruitOrder');
+    el.innerHTML = '';
+    Object.entries(order6).forEach(([type, n]) => {
+        const row = document.createElement('div');
+        row.className = 'order-row';
+        const icon = document.createElement('span');
+        icon.className = 'order-icon';
+        icon.style.backgroundImage = `url('${FRUITS6[type].img}')`;
+        const txt = document.createElement('span');
+        txt.textContent = `${FRUITS6[type].name} × ${n}`;
+        row.append(icon, txt);
+        el.appendChild(row);
+    });
+}
+
+function setBoxMsg6(msg, ok) {
+    const m = document.getElementById('fruitBoxMsg');
+    m.textContent = msg;
+    m.style.color = ok ? '#2e7d32' : '#c62828';
+}
+
+// 產生 50 個水果 + 5 隻蟲，放在水果盒左邊的區域
+function spawnItems6() {
+    const box = document.getElementById('fruitBox');
+    const pad = 15;
+    const list = [];
+    Object.entries(FRUITS6).forEach(([type, f]) => {
+        for (let i = 0; i < FRUIT_EACH6; i++) {
+            list.push({ type, img: f.img, w: ITEM_W6, h: Math.round(ITEM_W6 * f.ratio) });
+        }
+    });
+    for (let i = 0; i < BUGS6; i++) {
+        list.push({ type: 'bug', img: BUG6.img, w: ITEM_W6, h: Math.round(ITEM_W6 * BUG6.ratio) });
+    }
+
+    placeWithoutOverlap6(list, pad, pad, box.offsetLeft - 20, gameArea.clientHeight - pad);
+
+    list.forEach(it => {
+        const el = document.createElement('div');
+        el.className = 'game-target level-6-item';
+        el.dataset.type = it.type;
+        el.style.backgroundImage = `url('${it.img}')`;
+        el.style.width = `${it.w}px`;
+        el.style.height = `${it.h}px`;
+        el.style.left = `${it.x}px`;
+        el.style.top = `${it.y}px`;
+        gameArea.appendChild(el);
+        it.el = el;
+        items6.push(it);
+    });
+}
+
+// 不重疊擺放：把區域切成直欄，每欄內上下堆疊，空隙隨機分配。
+// 55 個物件約佔區域 6 成面積，純亂數擺放很容易擺不下，用分欄可保證不重疊。
+// 視窗太窄放不下時，整體等比例縮小。
+function placeWithoutOverlap6(list, L, T, R, B) {
+    const GAP = 6;
+    const cols = Math.max(1, Math.floor((R - L) / (ITEM_W6 + GAP + 4)));
+    const colW = (R - L) / cols;
+    const columns = Array.from({ length: cols }, () => ({ items: [], h: 0 }));
+
+    // 由高到矮，每次放進目前最矮的欄，讓各欄高度平均
+    shuffle6(list).slice().sort((a, b) => b.h - a.h).forEach(it => {
+        const col = columns.reduce((min, c) => (c.h < min.h ? c : min));
+        col.items.push(it);
+        col.h += it.h + GAP;
+    });
+
+    const availH = B - T;
+    const tallest = Math.max(...columns.map(c => c.h));
+    const scale = Math.min(1, availH / tallest, (colW - 2) / ITEM_W6);
+
+    columns.forEach((col, ci) => {
+        shuffle6(col.items);
+        col.items.forEach(it => {
+            it.w = Math.floor(it.w * scale);
+            it.h = Math.floor(it.h * scale);
+        });
+        const used = col.items.reduce((s, it) => s + it.h + GAP * scale, 0);
+        const slack = Math.max(0, availH - used);
+        // 把剩餘空間隨機分到每個物件的上方與最底下
+        const weights = col.items.map(() => Math.random());
+        weights.push(Math.random());
+        const wSum = weights.reduce((a, b) => a + b, 0) || 1;
+        let y = T;
+        col.items.forEach((it, i) => {
+            y += slack * weights[i] / wSum;
+            it.x = L + ci * colW + Math.random() * (colW - it.w);
+            it.y = y;
+            y += it.h + GAP * scale;
+        });
+    });
+}
+
+function setSelected6(el, on) {
+    if (on) { selected6.add(el); el.classList.add('selected'); }
+    else { selected6.delete(el); el.classList.remove('selected'); }
+}
+
+function clearSelection6() {
+    [...selected6].forEach(el => setSelected6(el, false));
+}
+
+function level6MouseDown(e) {
+    const multi = e.ctrlKey || e.metaKey; // Mac 可用 ⌘
+    // Mac 上 Ctrl+點擊可能被當成右鍵，一併接受
+    if (!roundActive6 || (e.button !== 0 && !(e.button === 2 && multi))) return;
+    const item = e.target.closest('.level-6-item');
+    if (!item) {
+        if (!multi) clearSelection6();
+        return;
+    }
+    e.preventDefault();
+
+    if (multi) {
+        setSelected6(item, !selected6.has(item)); // Ctrl+點選：加入或取消
+        return;
+    }
+
+    // 沒按 Ctrl 點到未選取的物件：和檔案總管一樣，只選這一個
+    if (!selected6.has(item)) {
+        if (selected6.size > 0) setBoxMsg6('要多選請按住 Ctrl 再點', false);
+        clearSelection6();
+        setSelected6(item, true);
+    }
+
+    // 開始拖曳所有已選取的物件
+    dragging6 = true;
+    dragMoved6 = false;
+    dragItem6 = item;
+    dragLastX6 = e.clientX;
+    dragLastY6 = e.clientY;
+    dragOrigin6.clear();
+    selected6.forEach(el => {
+        dragOrigin6.set(el, { left: el.offsetLeft, top: el.offsetTop });
+        el.style.zIndex = 20;
+    });
+}
+
+function level6MouseMove(e) {
+    if (!dragging6) return;
+    let dx = e.clientX - dragLastX6;
+    let dy = e.clientY - dragLastY6;
+    if (dx === 0 && dy === 0) return;
+    dragMoved6 = true;
+    dragLastX6 = e.clientX;
+    dragLastY6 = e.clientY;
+    // 整組一起限制在遊戲區內
+    selected6.forEach(el => {
+        dx = Math.max(-el.offsetLeft, Math.min(dx, gameArea.clientWidth - el.offsetWidth - el.offsetLeft));
+        dy = Math.max(-el.offsetTop, Math.min(dy, gameArea.clientHeight - el.offsetHeight - el.offsetTop));
+    });
+    selected6.forEach(el => {
+        el.style.left = `${el.offsetLeft + dx}px`;
+        el.style.top = `${el.offsetTop + dy}px`;
+    });
+}
+
+function level6MouseUp(e) {
+    if (!dragging6) return;
+    dragging6 = false;
+    selected6.forEach(el => el.style.zIndex = '');
+
+    if (!dragMoved6) {
+        // 沒按 Ctrl 單純點一下已選取的物件：只保留這一個
+        if (selected6.size > 1) {
+            clearSelection6();
+            setSelected6(dragItem6, true);
+            setBoxMsg6('要多選請按住 Ctrl 再點', false);
+        }
+        return;
+    }
+
+    const box = document.getElementById('fruitBox').getBoundingClientRect();
+    if (e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) {
+        checkFruitBox6();
+    }
+}
+
+function checkFruitBox6() {
+    if (!roundActive6) return;
+    if (roundRemaining6() <= 0) {
+        finishRound6(false, '時間到！這一輪不計分');
+        return;
+    }
+
+    const counts = {};
+    selected6.forEach(el => counts[el.dataset.type] = (counts[el.dataset.type] || 0) + 1);
+
+    let msg = '';
+    if (counts.bug) {
+        msg = '有蟲子混進去了！';
+    } else {
+        const types = new Set([...Object.keys(counts), ...Object.keys(order6)]);
+        for (const t of types) {
+            if ((counts[t] || 0) !== (order6[t] || 0)) {
+                msg = order6[t] ? `${FRUITS6[t].name}的數量不對` : `這一輪不需要${FRUITS6[t].name}`;
+                break;
+            }
+        }
+    }
+
+    if (msg) {
+        // 裝錯：水果放回原位，取消選取，可以再試
+        selected6.forEach(el => {
+            const o = dragOrigin6.get(el);
+            if (o) { el.style.left = `${o.left}px`; el.style.top = `${o.top}px`; }
+        });
+        clearSelection6();
+        setBoxMsg6(`${msg}，再試一次`, false);
+        return;
+    }
+
+    // 裝對：依用時給分
+    const sec = (Date.now() - roundStart6) / 1000;
+    const base = sec <= 9 ? 50 : sec <= 13 ? 30 : 15; // 9 秒內 50、13 秒內 30、20 秒內 15
+    const bonus = timeBonus(ROUND_TIME6, sec);
+    const points = base + bonus;
+    updateScore(points);
+    selected6.forEach(el => el.remove());
+    items6 = items6.filter(it => !selected6.has(it.el));
+    selected6.clear();
+    finishRound6(true, `完成！用時 ${sec.toFixed(1)} 秒：${base} 分 + 時間加分 ${bonus} 分`);
+}
+
+function stopLevel6() {
+    roundActive6 = false;
+    dragging6 = false;
+    clearInterval(roundTimer6);
+    clearTimeout(nextRoundTimer6);
+    gameArea.removeEventListener('mousedown', level6MouseDown);
+    window.removeEventListener('mousemove', level6MouseMove);
+    window.removeEventListener('mouseup', level6MouseUp);
+    selected6.clear();
+    items6 = [];
+}
+
+
+// =======================================
+// === 關卡 7: 複製貼上冷笑話 ===
+// =======================================
+// 「--」問答分隔已拿掉，問句的問號直接接答案，複製時比較不會漏掉符號
+const JOKES7 = [
+    '床前明月光，手機在發光',
+    '在哪裡跌倒，就在那裡躺下',
+    '為什麼螃蟹沒感冒卻一直咳嗽？他是甲殼類動物',
+    '皮卡丘站起來會變什麼？皮卡兵',
+    '在動物園抽煙哪一種動物最害怕？火雞，因為抽煙之前要先準備打火機',
+    '達文西密碼的上面是什麼？達文西帳號',
+    '為什麼超人要穿緊身衣？因為救人要緊',
+    '曹操字孟德，劉備字玄德，那伍佰呢？五百字心得',
+    '什麼情況下人會有四隻眼睛？兩個人的時候',
+    '青春痘長在哪裡最不用擔心？別人臉上'
+];
+const ROUNDS7 = 2;
+const ROUND_TIME7 = 30;   // 超過 30 秒不計分
+const ROW_LEN7 = 20;      // 每列 20 個字
+const PART_COLORS7 = [    // 四個部分的顏色（文字色, 底色）
+    ['#c62828', '#ffebee'],
+    ['#1565c0', '#e3f2fd'],
+    ['#2e7d32', '#e8f5e9'],
+    ['#8e24aa', '#f3e5f5']
+];
+// 混淆用的填充字
+const FILLER7 = '的一是了我不人在他有這個上們來到時大地為子中你說生國年著就那和要她出也得裡後自以會家可下而過天去能對小多然於心學麼之都好看起發當沒成只如事把還用第樣道想作種開美總從無情己面最女但現前些所同日手又行意動方期它頭經長兒回位分愛老因很給名法間斯知世什兩次使身者被高已親其進此話常與活正感見明問力理爾點文幾定本公特做外孩相西果走將月十實向聲車全信重三機工物氣每並別真打太新比才便夫再書部水像眼等體卻加電主界門利海受聽表德少克代員許稜先口由死安寫性馬光白或住難望教命花結樂色';
+
+let round7 = 0;
+let roundStart7 = 0;
+let roundActive7 = false;
+let roundTimer7 = null;
+let nextRoundTimer7 = null;
+let jokeQueue7 = [];
+let currentJoke7 = '';
+let parts7 = [];
+let lastValid7 = '';
+
+function shuffle7(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+// 依序平均切成 4 段（前面幾段多分到餘數）
+function splitInto4_7(text) {
+    const chars = Array.from(text);
+    const base = Math.floor(chars.length / 4);
+    const extra = chars.length % 4;
+    const result = [];
+    let pos = 0;
+    for (let i = 0; i < 4; i++) {
+        const len = base + (i < extra ? 1 : 0);
+        result.push(chars.slice(pos, pos + len).join(''));
+        pos += len;
+    }
+    return result;
+}
+
+function randomFiller7(n) {
+    const pool = Array.from(FILLER7);
+    let out = '';
+    for (let i = 0; i < n; i++) out += pool[Math.floor(Math.random() * pool.length)];
+    return out;
+}
+
+function level7_CopyPaste() {
+    round7 = 0;
+    jokeQueue7 = shuffle7([...JOKES7]).slice(0, ROUNDS7); // 隨機挑 4 則、隨機順序
+
+    const area = document.createElement('div');
+    area.id = 'copyPasteArea';
+    area.innerHTML =
+        '<div id="copySource"></div>' +
+        '<div id="pastePanel">' +
+        '  <div id="cpRoundInfo"></div>' +
+        '  <div id="jokeRef"></div>' +
+        '  <textarea id="pasteBox" placeholder="把彩色文字依序複製，貼到這裡"></textarea>' +
+        '  <div id="cpMsg"></div>' +
+        '</div>';
+    gameArea.appendChild(area);
+
+    const box = document.getElementById('pasteBox');
+    box.addEventListener('beforeinput', pasteBeforeInput7);
+    box.addEventListener('input', pasteInput7);
+    box.addEventListener('compositionend', pasteCompositionEnd7);
+
+    startRound7();
+}
+
+function startRound7() {
+    round7++;
+    if (round7 > ROUNDS7) {
+        endLevel(); // 2 輪結束
+        return;
+    }
+    currentJoke7 = jokeQueue7[round7 - 1];
+    parts7 = splitInto4_7(currentJoke7);
+
+    // 左邊：每一列放一段，位置隨機、前後補填充字；列的順序打亂
+    const source = document.getElementById('copySource');
+    source.innerHTML = '';
+    shuffle7(parts7.map((text, idx) => ({ text, idx }))).forEach(({ text, idx }) => {
+        const len = Array.from(text).length;
+        const offset = Math.floor(Math.random() * (ROW_LEN7 - len + 1));
+        const row = document.createElement('div');
+        row.className = 'copy-row';
+        const span = document.createElement('span');
+        span.className = 'copy-part';
+        span.textContent = text;
+        span.style.color = PART_COLORS7[idx][0];
+        span.style.backgroundColor = PART_COLORS7[idx][1];
+        row.append(randomFiller7(offset), span, randomFiller7(ROW_LEN7 - len - offset));
+        source.appendChild(row);
+    });
+
+    // 右邊：本輪句子（同顏色標示四段）
+    const ref = document.getElementById('jokeRef');
+    ref.innerHTML = '';
+    parts7.forEach((text, idx) => {
+        const span = document.createElement('span');
+        span.className = 'ref-part';
+        span.textContent = text;
+        span.style.color = PART_COLORS7[idx][0];
+        ref.appendChild(span);
+    });
+
+    const box = document.getElementById('pasteBox');
+    box.value = '';
+    box.disabled = false;
+    lastValid7 = '';
+    setMsg7('', false);
+
+    roundStart7 = Date.now();
+    roundActive7 = true;
+    updateRoundInfo7();
+    clearInterval(roundTimer7);
+    roundTimer7 = setInterval(() => {
+        updateRoundInfo7();
+        if (roundRemaining7() <= 0) finishRound7(false, '時間到！這一輪不計分');
+    }, 250);
+}
+
+function roundRemaining7() {
+    return ROUND_TIME7 - (Date.now() - roundStart7) / 1000;
+}
+
+function updateRoundInfo7() {
+    const sec = Math.max(0, Math.ceil(roundRemaining7()));
+    document.getElementById('cpRoundInfo').textContent = `第 ${round7} / ${ROUNDS7} 輪　剩 ${sec} 秒`;
+}
+
+function setMsg7(msg, ok) {
+    const m = document.getElementById('cpMsg');
+    m.textContent = msg;
+    m.style.color = ok ? '#2e7d32' : '#c62828';
+}
+
+// 只允許貼上和刪除，不能用打字的
+const ALLOWED_INPUT7 = ['insertFromPaste', 'deleteContentBackward', 'deleteContentForward',
+    'deleteByCut', 'deleteWordBackward', 'deleteWordForward', 'historyUndo', 'historyRedo'];
+
+function pasteBeforeInput7(e) {
+    if (!roundActive7) { e.preventDefault(); return; }
+    if (e.inputType === 'insertCompositionText') return; // 輸入法組字無法攔截，組完再還原
+    if (!ALLOWED_INPUT7.includes(e.inputType)) {
+        e.preventDefault();
+        setMsg7('請用「複製、貼上」，不能打字喔', false);
+    }
+}
+
+function pasteCompositionEnd7(e) {
+    // 輸入法打出來的字一律還原
+    e.target.value = lastValid7;
+    setMsg7('請用「複製、貼上」，不能打字喔', false);
+}
+
+function pasteInput7(e) {
+    if (e.isComposing || e.inputType === 'insertCompositionText') return;
+    if (!ALLOWED_INPUT7.includes(e.inputType)) {
+        e.target.value = lastValid7;
+        return;
+    }
+    lastValid7 = e.target.value;
+    checkPaste7();
+}
+
+function checkPaste7() {
+    if (!roundActive7) return;
+    const value = lastValid7.replace(/\s/g, '');
+
+    // 依序比對，已正確貼上的段落在參考句中打勾標示
+    let doneCount = 0;
+    let prefix = '';
+    for (const part of parts7) {
+        if (value.startsWith(prefix + part)) { prefix += part; doneCount++; }
+        else break;
+    }
+    document.querySelectorAll('#jokeRef .ref-part').forEach((el, i) => el.classList.toggle('done', i < doneCount));
+
+    if (value === currentJoke7) {
+        if (roundRemaining7() <= 0) { finishRound7(false, '時間到！這一輪不計分'); return; }
+        const sec = (Date.now() - roundStart7) / 1000;
+        const base = sec <= 15 ? 50 : sec <= 20 ? 30 : 15; // 15 秒內 50、20 秒內 30、30 秒內 15
+        const bonus = timeBonus(ROUND_TIME7, sec);
+        updateScore(base + bonus);
+        finishRound7(true, `完成！用時 ${sec.toFixed(1)} 秒：${base} 分 + 時間加分 ${bonus} 分`);
+    } else if (value.length > 0 && !currentJoke7.startsWith(value)) {
+        setMsg7('內容或順序不對，可以刪掉重貼', false);
+    } else {
+        setMsg7('', false);
+    }
+}
+
+function finishRound7(success, msg) {
+    if (!roundActive7) return;
+    roundActive7 = false;
+    clearInterval(roundTimer7);
+    document.getElementById('pasteBox').disabled = true;
+    setMsg7(msg, success);
+    nextRoundTimer7 = setTimeout(startRound7, 1500);
+}
+
+function stopLevel7() {
+    roundActive7 = false;
+    clearInterval(roundTimer7);
+    clearTimeout(nextRoundTimer7);
+}
+
+
+// =======================================
+// === 關卡 8: 細菌 KABOOM! (點擊移動中的目標) ===
+// =======================================
+const BACTERIA8 = [
+    { img: 'bacteria1.png', speed: 1,   points: 5 },
+    { img: 'bacteria2.png', speed: 1.5, points: 10 },
+    { img: 'bacteria3.png', speed: 1.9, points: 25 }
+];
+const BASE_SPEED8 = 200;      // 基準速度：每秒 200px（1x），三種細菌分別 200／300／380px
+const MAX_BACTERIA8 = 5;      // 同時最多 5 隻
+const SPAWN_INTERVAL8 = 1000; // 每 1 秒嘗試產生 1 隻
+const BACTERIA_SIZE8 = 50;    // 細菌顯示大小
+const EXPLOSION_IMG8 = 'explosion.png';
+
+let bacteria8 = [];
+let spawnTimer8 = null;
+let rafId8 = null;
+let lastFrame8 = 0;
+let active8 = false;
+
+function level8_Bacteria() {
+    bacteria8 = [];
+    active8 = true;
+    spawnTimer8 = setInterval(() => {
+        if (active8 && bacteria8.length < MAX_BACTERIA8) spawnBacterium8();
+    }, SPAWN_INTERVAL8);
+    lastFrame8 = performance.now();
+    rafId8 = requestAnimationFrame(moveBacteria8);
+}
+
+// 每隻細菌每 1～2 秒隨機換一次方向
+function nextTurn8(now) {
+    return now + 1000 + Math.random() * 1000;
+}
+
+function spawnBacterium8() {
+    const type = BACTERIA8[Math.floor(Math.random() * BACTERIA8.length)];
+    const { x, y } = randomPos(BACTERIA_SIZE8, BACTERIA_SIZE8, 10);
+    const el = document.createElement('div');
+    el.className = 'game-target level-8-bacteria';
+    el.style.backgroundImage = `url('${type.img}')`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+
+    const b = { el, type, x, y, angle: Math.random() * Math.PI * 2, turnAt: nextTurn8(performance.now()) };
+    // 用 mousedown 而不是 click：細菌移動很快，按下到放開之間就跑走了，click 會判定不到
+    el.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        killBacterium8(b);
+    });
+    gameArea.appendChild(el);
+    bacteria8.push(b);
+}
+
+function moveBacteria8(now) {
+    if (!active8) return;
+    const dt = Math.min(0.05, (now - lastFrame8) / 1000); // 分頁切走再回來時不要瞬移
+    lastFrame8 = now;
+    const maxX = gameArea.clientWidth - BACTERIA_SIZE8;
+    const maxY = gameArea.clientHeight - BACTERIA_SIZE8;
+
+    bacteria8.forEach(b => {
+        if (now >= b.turnAt) {
+            b.angle = Math.random() * Math.PI * 2;
+            b.turnAt = nextTurn8(now);
+        }
+        const v = BASE_SPEED8 * b.type.speed;
+        b.x += Math.cos(b.angle) * v * dt;
+        b.y += Math.sin(b.angle) * v * dt;
+        // 碰到邊界就反彈，並確保不會超出遊戲區
+        if (b.x < 0 || b.x > maxX) {
+            b.angle = Math.PI - b.angle;
+            b.x = Math.max(0, Math.min(maxX, b.x));
+        }
+        if (b.y < 0 || b.y > maxY) {
+            b.angle = -b.angle;
+            b.y = Math.max(0, Math.min(maxY, b.y));
+        }
+        b.el.style.left = `${b.x}px`;
+        b.el.style.top = `${b.y}px`;
+    });
+    rafId8 = requestAnimationFrame(moveBacteria8);
+}
+
+function killBacterium8(b) {
+    if (!active8 || !bacteria8.includes(b)) return;
+    bacteria8 = bacteria8.filter(x => x !== b);
+    b.el.remove();
+    updateScore(b.type.points);
+
+    // 爆炸效果
+    const boom = document.createElement('img');
+    boom.src = EXPLOSION_IMG8;
+    boom.alt = '';
+    boom.className = 'level-8-explosion';
+    boom.style.left = `${b.x + BACTERIA_SIZE8 / 2}px`;
+    boom.style.top = `${b.y + BACTERIA_SIZE8 / 2}px`;
+    boom.addEventListener('animationend', () => boom.remove());
+    gameArea.appendChild(boom);
+}
+
+function stopLevel8() {
+    active8 = false;
+    clearInterval(spawnTimer8);
+    cancelAnimationFrame(rafId8);
+}
+
+
+// =======================================
+// === 關卡 9: 找到電腦小偷並刪除（檔案總管） ===
+// =======================================
+const DRIVES9 = [
+    { letter: 'C', name: '本機磁碟' },
+    { letter: 'D', name: 'DATA' },
+    { letter: 'E', name: '共用資料' },
+    { letter: 'F', name: '光碟機' }
+];
+// 學生目錄：30901～30915、40901～40915、50901～50915、60901～60915（由小到大）
+const STUDENTS9 = [3, 4, 5, 6].flatMap(g =>
+    Array.from({ length: 15 }, (_, i) => `${g}09${String(i + 1).padStart(2, '0')}`));
+const SUBFOLDERS9 = ['桌面', '下載', '文件', '音樂', '圖片', '影片'];
+const PEOPLE9 = ['icon_school_teacher.png', 'icon_schoolgirl.png', 'icon_school_boy.png'];
+const THIEF_IMG9 = 'icon-thief.png';
+const DRIVE_IMG9 = 'icon-win-drive.png';
+const FOLDER_IMG9 = 'icon-win-folder.png';
+const MENU_ITEMS9 = ['複製', '刪除', '剪下', '重新命名'];
+const ROUNDS9 = 3;
+const ROUND_TIME9 = 20;   // 超過 20 秒不計分
+
+let round9 = 0;
+let roundStart9 = 0;
+let roundActive9 = false;
+let roundTimer9 = null;
+let nextRoundTimer9 = null;
+let thief9 = null;   // { drive, student, sub }
+let path9 = [];      // []＝本機、[磁碟]、[磁碟, 學生]、[磁碟, 學生, 子資料夾]
+let back9 = [];
+let fwd9 = [];
+let files9 = {};     // 同一輪內開過的資料夾內容固定，回上一頁再進來不會變
+let menu9 = null;
+
+function rand9(n) { return Math.floor(Math.random() * n); }
+
+function level9_Explorer() {
+    round9 = 0;
+    const area = document.createElement('div');
+    area.id = 'explorer9';
+    area.innerHTML =
+        '<div id="ex9Hint">' +
+        '  <img src="' + THIEF_IMG9 + '" alt="" class="ex9-hint-thief" draggable="false">' +
+        '  <span>小偷藏在：<b id="ex9Target"></b></span>' +
+        '  <span id="ex9Round"></span>' +
+        '</div>' +
+        '<div id="ex9Bar">' +
+        '  <button id="ex9Back" title="回到前一個目錄"><img src="icon-left-arrow.png" alt="上一頁" draggable="false"></button>' +
+        '  <button id="ex9Fwd" title="下一個目錄"><img src="icon-right-arrow.png" alt="下一頁" draggable="false"></button>' +
+        '  <div id="ex9Addr"></div>' +
+        '</div>' +
+        '<div id="ex9Pane"></div>' +
+        '<div id="ex9Msg"></div>';
+    gameArea.appendChild(area);
+    document.getElementById('ex9Back').addEventListener('click', goBack9);
+    document.getElementById('ex9Fwd').addEventListener('click', goFwd9);
+
+    menu9 = document.createElement('div');
+    menu9.id = 'explorerMenu9';
+    document.body.appendChild(menu9);
+    document.addEventListener('mousedown', closeMenuOutside9, true);
+
+    startRound9();
+}
+
+function startRound9() {
+    round9++;
+    if (round9 > ROUNDS9) {
+        endLevel(); // 3 輪結束
+        return;
+    }
+    thief9 = {
+        drive: rand9(DRIVES9.length),
+        student: STUDENTS9[rand9(STUDENTS9.length)],
+        sub: SUBFOLDERS9[rand9(SUBFOLDERS9.length)]
+    };
+    document.getElementById('ex9Target').textContent =
+        `${DRIVES9[thief9.drive].letter}:\\${thief9.student}\\${thief9.sub}`;
+    files9 = {};
+    path9 = [];
+    back9 = [];
+    fwd9 = [];
+    hideMenu9();
+    setMsg9('', true);
+    render9();
+
+    roundStart9 = Date.now();
+    roundActive9 = true;
+    updateRoundInfo9();
+    clearInterval(roundTimer9);
+    roundTimer9 = setInterval(() => {
+        updateRoundInfo9();
+        if (roundRemaining9() <= 0) finishRound9(false, '時間到！這一輪不計分');
+    }, 250);
+}
+
+function roundRemaining9() {
+    return ROUND_TIME9 - (Date.now() - roundStart9) / 1000;
+}
+
+function updateRoundInfo9() {
+    const sec = Math.max(0, Math.ceil(roundRemaining9()));
+    document.getElementById('ex9Round').textContent = `第 ${round9} / ${ROUNDS9} 輪　剩 ${sec} 秒`;
+}
+
+function setMsg9(msg, ok) {
+    const m = document.getElementById('ex9Msg');
+    m.textContent = msg;
+    m.style.color = ok ? '#2e7d32' : '#c62828';
+}
+
+// --- 瀏覽：進入目錄、上一個／下一個目錄 ---
+function navigate9(newPath) {
+    if (!roundActive9) return;
+    back9.push(path9);
+    fwd9 = [];
+    path9 = newPath;
+    render9();
+}
+
+function goBack9() {
+    if (!roundActive9 || back9.length === 0) return;
+    fwd9.push(path9);
+    path9 = back9.pop();
+    render9();
+}
+
+function goFwd9() {
+    if (!roundActive9 || fwd9.length === 0) return;
+    back9.push(path9);
+    path9 = fwd9.pop();
+    render9();
+}
+
+function makeItem9(className, imgSrc, label, extra) {
+    const el = document.createElement('div');
+    el.className = 'ex9-item ' + className;
+    const img = document.createElement('img');
+    img.src = imgSrc;
+    img.alt = '';
+    img.draggable = false;
+    el.appendChild(img);
+    if (label !== undefined) {
+        const span = document.createElement('span');
+        span.textContent = label;
+        el.appendChild(span);
+    }
+    if (extra) {
+        const t = document.createElement('span');
+        t.className = 'ex9-type';
+        t.textContent = extra;
+        el.appendChild(t);
+    }
+    // 左鍵單擊選取
+    el.addEventListener('mousedown', e => {
+        if (e.button !== 0 && e.button !== 2) return;
+        document.querySelectorAll('#ex9Pane .selected').forEach(s => s.classList.remove('selected'));
+        el.classList.add('selected');
+    });
+    return el;
+}
+
+function render9() {
+    hideMenu9();
+    const pane = document.getElementById('ex9Pane');
+    pane.innerHTML = '';
+    pane.scrollTop = 0;
+    pane.classList.toggle('ex9-list', path9.length === 1);
+
+    // 目錄列
+    const crumbs = ['本機'];
+    if (path9.length >= 1) crumbs.push(`${DRIVES9[path9[0]].name} (${DRIVES9[path9[0]].letter}:)`);
+    if (path9.length >= 2) crumbs.push(path9[1]);
+    if (path9.length >= 3) crumbs.push(path9[2]);
+    document.getElementById('ex9Addr').textContent = crumbs.join('  ›  ');
+    document.getElementById('ex9Back').disabled = back9.length === 0;
+    document.getElementById('ex9Fwd').disabled = fwd9.length === 0;
+
+    if (path9.length === 0) {
+        // 四個磁碟機
+        DRIVES9.forEach((d, i) => {
+            const el = makeItem9('ex9-tile', DRIVE_IMG9, `${d.name} (${d.letter}:)`);
+            el.addEventListener('dblclick', () => navigate9([i]));
+            pane.appendChild(el);
+        });
+    } else if (path9.length === 1) {
+        // 60 個學生目錄（清單，要捲動）
+        STUDENTS9.forEach(s => {
+            const el = makeItem9('ex9-row', FOLDER_IMG9, s, '檔案資料夾');
+            el.addEventListener('dblclick', () => navigate9([path9[0], s]));
+            pane.appendChild(el);
+        });
+    } else if (path9.length === 2) {
+        // 6 個子資料夾
+        SUBFOLDERS9.forEach(sub => {
+            const el = makeItem9('ex9-tile', FOLDER_IMG9, sub);
+            el.addEventListener('dblclick', () => navigate9([path9[0], path9[1], sub]));
+            pane.appendChild(el);
+        });
+    } else {
+        // 資料夾內的圖片：老師、女生、男生各 10～15 個，小偷只在正確的資料夾裡有 1 個
+        const key = path9.join('/');
+        if (!files9[key]) {
+            const list = [];
+            PEOPLE9.forEach(img => {
+                const n = 10 + rand9(6);
+                for (let i = 0; i < n; i++) list.push(img);
+            });
+            if (path9[0] === thief9.drive && path9[1] === thief9.student && path9[2] === thief9.sub) {
+                list.push(THIEF_IMG9);
+            }
+            files9[key] = shuffle7(list);
+        }
+        files9[key].forEach(img => {
+            const el = makeItem9('ex9-file', img);
+            el.addEventListener('contextmenu', e => {
+                e.preventDefault();
+                if (!roundActive9) return;
+                showMenu9(e.clientX, e.clientY, img, el);
+            });
+            pane.appendChild(el);
+        });
+    }
+}
+
+// --- 右鍵選單：複製、刪除、剪下、重新命名（每次隨機順序） ---
+function showMenu9(x, y, img, el) {
+    menu9.innerHTML = '';
+    shuffle7([...MENU_ITEMS9]).forEach(label => {
+        const item = document.createElement('div');
+        item.className = 'menu-item';
+        item.textContent = label;
+        item.addEventListener('click', e => {
+            if (e.button !== 0) return;
+            hideMenu9();
+            chooseMenu9(label, img, el);
+        });
+        menu9.appendChild(item);
+    });
+    menu9.style.display = 'block';
+    // 不要超出視窗
+    const w = menu9.offsetWidth, h = menu9.offsetHeight;
+    menu9.style.left = `${Math.min(x, window.innerWidth - w - 4)}px`;
+    menu9.style.top = `${Math.min(y, window.innerHeight - h - 4)}px`;
+}
+
+function hideMenu9() {
+    if (menu9) menu9.style.display = 'none';
+}
+
+function closeMenuOutside9(e) {
+    if (menu9 && menu9.style.display === 'block' && !menu9.contains(e.target)) hideMenu9();
+}
+
+function chooseMenu9(label, img, el) {
+    if (!roundActive9) return;
+    if (img !== THIEF_IMG9) {
+        // 選錯不扣分，只出現提示
+        if (label !== '刪除') setMsg9('這不是小偷，再找找看', false);
+        else if (img === 'icon_school_teacher.png') setMsg9('請不要刪除老師！ 會生氣氣！', false);
+        else setMsg9('這是同學捏，哩馬幫幫忙！', false);
+        return;
+    }
+    if (label !== '刪除') {
+        setMsg9(`「${label}」不對喔，要選「刪除」`, false);
+        return;
+    }
+    if (roundRemaining9() <= 0) { finishRound9(false, '時間到！這一輪不計分'); return; }
+    const sec = (Date.now() - roundStart9) / 1000;
+    const base = sec <= 10 ? 50 : sec <= 15 ? 30 : 15; // 10 秒內 50、15 秒內 30、20 秒內 15
+    const bonus = timeBonus(ROUND_TIME9, sec);
+    updateScore(base + bonus);
+    el.remove();
+    finishRound9(true, `抓到小偷了！用時 ${sec.toFixed(1)} 秒：${base} 分 + 時間加分 ${bonus} 分`);
+}
+
+function finishRound9(success, msg) {
+    if (!roundActive9) return;
+    roundActive9 = false;
+    clearInterval(roundTimer9);
+    hideMenu9();
+    setMsg9(msg, success);
+    nextRoundTimer9 = setTimeout(startRound9, 1500);
+}
+
+function stopLevel9() {
+    roundActive9 = false;
+    clearInterval(roundTimer9);
+    clearTimeout(nextRoundTimer9);
+    document.removeEventListener('mousedown', closeMenuOutside9, true);
+    if (menu9) { menu9.remove(); menu9 = null; }
+}
+
+
+// =======================================
+// === 關卡 10: 迷宮救援（按住左鍵拖曳） ===
+// =======================================
+const DRAGONS10 = ['dragon_red_fire.png', 'dragon_blue_fire.png'];
+const HEROES10 = ['yuusya_boy.png', 'game_yuusya_girl.png'];
+const ROYALS10 = ['prince.png', 'princess.png'];
+const JUMP_MENU10 = ['跳躍', '走過去', '躺著睡覺'];
+
+let active10 = false;
+let C10 = 72;            // 一格（路寬）的邊長（px），依遊戲區寬度調整
+let S10 = 56;            // 勇者、火龍的尺寸基準（路加寬時角色大小不變）
+let ox10 = 0, oy10 = 0;  // 格子區相對遊戲區的位移（置中用）
+let path10 = [];         // 路線格子，依序 [col, row]
+let pathSet10 = new Set();
+let safeIdx10 = new Set(); // 可以放手的格子：起點、休息區、跳台
+let restIdx10 = [];
+let boxIdx10 = 0;
+let landing10 = null;    // 跳躍落點
+let dragons10 = [];
+let hero10 = null;       // 勇者 <img>
+let heroX10 = 0, heroY10 = 0;
+let checkpoint10 = 0;    // 失敗時回到的格子（起點或最後經過的休息區）
+let state10 = 'idle';    // idle / drag / box / busy / done
+let grab10 = { dx: 0, dy: 0 };
+let menu10 = null;
+let rafId10 = null;
+let startTime10 = 0;     // 本輪開始時間
+let round10 = 0;
+let roundTimer10 = null;
+const ROUNDS10 = 2;
+const ROUND_TIME10 = 30; // 每輪 30 秒，超過不計分
+let timers10 = [];
+
+function rand10(n) { return Math.floor(Math.random() * n); }
+function cellKey10(c, r) { return c + ',' + r; }
+function cellCenter10(i) {
+    const [c, r] = path10[i];
+    return { x: ox10 + (c + 0.5) * C10, y: oy10 + (r + 0.5) * C10 };
+}
+function later10(fn, ms) { timers10.push(setTimeout(fn, ms)); }
+
+// 產生路線：一律往右走，中間插入 2～3 段上下的路（每段 2 個彎，所以至少 4 個彎）
+function buildPath10(cols, rows, boxCol) {
+    const V = boxCol >= 8 ? 3 : 2;
+    let vcols = null;
+    for (let t = 0; t < 300 && !vcols; t++) {
+        const cand = [];
+        for (let c = 2; c <= boxCol - 2; c++) cand.push(c);
+        const pick = shuffle7(cand).slice(0, V).sort((a, b) => a - b);
+        if (pick.every((v, i) => i === 0 || v - pick[i - 1] >= 2)) vcols = pick; // 兩段直路中間至少隔一格岩漿
+    }
+    if (!vcols) vcols = Array.from({ length: V }, (_, i) => 2 + i * 2);
+
+    const minR = 1, maxR = rows - 1; // 第 0 列留給上方提示文字
+    const rowSeq = [minR + rand10(maxR - minR + 1)];
+    for (let i = 0; i < V; i++) {
+        const prev = rowSeq[rowSeq.length - 1];
+        const opts = [];
+        for (let r = minR; r <= maxR; r++) if (Math.abs(r - prev) >= 2) opts.push(r);
+        rowSeq.push(opts[rand10(opts.length)]);
+    }
+
+    const cells = [];
+    let c = 0, r = rowSeq[0];
+    cells.push([c, r]);
+    const walkTo = (tc, tr) => {
+        while (c !== tc || r !== tr) {
+            if (c !== tc) c += Math.sign(tc - c); else r += Math.sign(tr - r);
+            cells.push([c, r]);
+        }
+    };
+    for (let i = 0; i < V; i++) {
+        walkTo(vcols[i], r);
+        walkTo(vcols[i], rowSeq[i + 1]);
+    }
+    walkTo(boxCol, r);
+    return cells;
+}
+
+function level10_Maze() {
+    active10 = true;
+    timers10 = [];
+    round10 = 0;
+
+    menu10 = document.createElement('div');
+    menu10.id = 'mazeMenu10';
+    document.body.appendChild(menu10);
+
+    document.addEventListener('mousemove', heroMove10);
+    document.addEventListener('mouseup', heroUp10);
+    document.addEventListener('mousedown', closeMenuOutside10, true);
+
+    rafId10 = requestAnimationFrame(animate10);
+    roundTimer10 = setInterval(checkRound10, 250);
+    startRound10();
+}
+
+// 每一輪重新產生一個隨機迷宮
+function startRound10() {
+    if (!active10) return;
+    round10++;
+    if (round10 > ROUNDS10) {
+        endLevel(); // 2 輪結束
+        return;
+    }
+    const old = document.getElementById('maze10');
+    if (old) old.remove();
+    hideMenu10();
+    state10 = 'idle';
+    dragons10 = [];
+
+    const W = gameArea.clientWidth, H = gameArea.clientHeight;
+    S10 = Math.max(40, Math.min(56, Math.floor(W / 13)));
+    C10 = Math.min(Math.round(S10 * 1.15), Math.floor(W / 10)); // 路寬加大 15%（至少留 10 欄）
+    const cols = Math.floor(W / C10), rows = Math.floor(H / C10);
+    ox10 = Math.floor((W - cols * C10) / 2);
+    oy10 = Math.floor((H - rows * C10) / 2);
+    const boxCol = cols - 4; // 跳台；後面 1 格是斷崖，最後 2 格是城堡
+
+    path10 = buildPath10(cols, rows, boxCol);
+    pathSet10 = new Set(path10.map(([c, r]) => cellKey10(c, r)));
+    boxIdx10 = path10.length - 1;
+
+    // 轉彎的格子
+    const corners = [];
+    for (let i = 1; i < path10.length - 1; i++) {
+        const d1 = [path10[i][0] - path10[i - 1][0], path10[i][1] - path10[i - 1][1]];
+        const d2 = [path10[i + 1][0] - path10[i][0], path10[i + 1][1] - path10[i][1]];
+        if (d1[0] !== d2[0] || d1[1] !== d2[1]) corners.push(i);
+    }
+
+    // 隨機 2 個彎有火龍巡邏（兩隻龍不要擠在一起）
+    let dragonCorners = [];
+    for (let t = 0; t < 100; t++) {
+        const pick = shuffle7([...corners]).slice(0, 2).sort((a, b) => a - b);
+        if (pick[1] - pick[0] >= 3) { dragonCorners = pick; break; }
+    }
+    if (dragonCorners.length === 0) dragonCorners = [corners[0], corners[corners.length - 1]];
+    const dragonIdx = dragonCorners.map(k => k + 1); // 龍在彎過去的下一格，橫越路線來回巡邏
+
+    // 休息區：前半段、後半段各 1 個，不放在火龍附近
+    const okRest = i => i >= 2 && i <= boxIdx10 - 2 && dragonIdx.every(d => Math.abs(d - i) >= 2);
+    const half = Math.floor(boxIdx10 / 2);
+    restIdx10 = [];
+    [[2, half], [half + 1, boxIdx10 - 2]].forEach(([a, b]) => {
+        const cand = [];
+        for (let i = a; i <= b; i++) if (okRest(i)) cand.push(i);
+        if (cand.length) restIdx10.push(cand[rand10(cand.length)]);
+    });
+    safeIdx10 = new Set([0, ...restIdx10, boxIdx10]);
+    checkpoint10 = 0;
+
+    // --- 畫面 ---
+    const maze = document.createElement('div');
+    maze.id = 'maze10';
+    gameArea.appendChild(maze);
+
+    path10.forEach(([c, r]) => {
+        const cell = document.createElement('div');
+        cell.className = 'maze10-cell';
+        Object.assign(cell.style, { left: `${ox10 + c * C10}px`, top: `${oy10 + r * C10}px`, width: `${C10}px`, height: `${C10}px` });
+        maze.appendChild(cell);
+    });
+    const mark = (i, cls, text) => {
+        const [c, r] = path10[i];
+        const m = document.createElement('div');
+        m.className = 'maze10-mark ' + cls;
+        m.textContent = text;
+        Object.assign(m.style, { left: `${ox10 + c * C10}px`, top: `${oy10 + r * C10}px`, width: `${C10}px`, height: `${C10}px` });
+        maze.appendChild(m);
+    };
+    mark(0, 'maze10-start', '起點');
+    restIdx10.forEach(i => mark(i, 'maze10-rest', '休息區'));
+
+    const addImg = (src, x, y, w) => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = '';
+        img.draggable = false;
+        img.className = 'maze10-img';
+        Object.assign(img.style, { left: `${x}px`, top: `${y}px`, width: `${w}px` });
+        maze.appendChild(img);
+        return img;
+    };
+
+    // 跳台（終點前，後面是斷崖）
+    const box = cellCenter10(boxIdx10);
+    addImg('jumping_box.png', box.x - C10 * 0.45, box.y - C10 * 0.05, C10 * 0.9);
+
+    // 城堡 + 王子或公主（斷崖對面）
+    const castleW = C10 * 2;
+    const castleH = castleW * 287 / 300;
+    const castleX = ox10 + (boxCol + 2) * C10;
+    const castleY = Math.max(oy10 + C10 * 0.6, Math.min(H - castleH - 4, box.y - castleH * 0.6));
+    addImg('castle.png', castleX, castleY, castleW);
+    addImg(ROYALS10[rand10(2)], castleX + castleW * 0.55, castleY + castleH - C10 * 0.85, C10 * 0.8);
+    landing10 = { x: castleX + castleW * 0.3, y: castleY + castleH - C10 * 0.4 };
+
+    // 火龍
+    dragonIdx.forEach((i, n) => {
+        const center = cellCenter10(i);
+        const [c1, r1] = path10[i], [c2, r2] = path10[i + 1];
+        const vertical = c1 === c2;   // 這段路是直的 → 龍左右巡邏；橫的 → 龍上下巡邏
+        const img = document.createElement('img');
+        img.src = DRAGONS10[n % 2];
+        img.alt = '';
+        img.draggable = false;
+        img.className = 'maze10-dragon';
+        img.style.width = `${S10 * 1.2}px`;
+        maze.appendChild(img);
+        dragons10.push({
+            img, cx: center.x, cy: center.y,
+            ax: vertical ? 1 : 0, ay: vertical ? 0 : 1,
+            amp: C10 * 0.5 + S10 * 0.85, // 要能完全離開路面，勇者才過得去
+            period: 2200 + Math.random() * 1000,
+            phase: Math.random() * Math.PI * 2,
+            x: center.x, y: center.y
+        });
+    });
+
+    // 勇者
+    hero10 = document.createElement('img');
+    hero10.id = 'maze10Hero';
+    hero10.src = HEROES10[rand10(2)];
+    hero10.alt = '';
+    hero10.draggable = false;
+    hero10.style.width = `${S10 * 0.75}px`;
+    hero10.addEventListener('mousedown', heroDown10);
+    hero10.addEventListener('contextmenu', heroRightClick10);
+    maze.appendChild(hero10);
+    placeHero10(0);
+
+    const msg = document.createElement('div');
+    msg.id = 'maze10Msg';
+    maze.appendChild(msg);
+    setMsg10('按住左鍵拖曳勇者，沿著石磚路走到跳台；只能在綠色休息區放手');
+
+    const info = document.createElement('div');
+    info.id = 'maze10Round';
+    maze.appendChild(info);
+
+    startTime10 = Date.now();
+    updateRound10();
+}
+
+function roundRemaining10() {
+    return ROUND_TIME10 - (Date.now() - startTime10) / 1000;
+}
+
+function updateRound10() {
+    const el = document.getElementById('maze10Round');
+    if (el) el.textContent = `第 ${round10} / ${ROUNDS10} 輪　剩 ${Math.max(0, Math.ceil(roundRemaining10()))} 秒`;
+}
+
+function checkRound10() {
+    if (!active10 || state10 === 'done') return;
+    updateRound10();
+    if (roundRemaining10() <= 0) {
+        state10 = 'done';
+        hero10.classList.remove('dragging');
+        hideMenu10();
+        setMsg10('時間到！這一輪不計分');
+        later10(startRound10, 1500);
+    }
+}
+
+function setMsg10(text) {
+    const m = document.getElementById('maze10Msg');
+    if (m) m.textContent = text;
+}
+
+function setHeroPos10(x, y) {
+    heroX10 = x;
+    heroY10 = y;
+    hero10.style.left = `${x}px`;
+    hero10.style.top = `${y}px`;
+}
+
+function placeHero10(i) {
+    const p = cellCenter10(i);
+    hero10.classList.remove('fall', 'sleep', 'dragging');
+    setHeroPos10(p.x, p.y);
+}
+
+function mouseInArea10(e) {
+    const rect = gameArea.getBoundingClientRect();
+    return { x: e.clientX - rect.left - gameArea.clientLeft, y: e.clientY - rect.top - gameArea.clientTop };
+}
+
+// 該點是否在石磚路上
+function onPath10(x, y) {
+    const c = Math.floor((x - ox10) / C10), r = Math.floor((y - oy10) / C10);
+    return pathSet10.has(cellKey10(c, r));
+}
+
+// 勇者（中心 ± 1/4 格）是否整個在路上
+function heroOnPath10(x, y) {
+    const h = S10 * 0.25;
+    return onPath10(x, y) && onPath10(x - h, y) && onPath10(x + h, y) && onPath10(x, y - h) && onPath10(x, y + h);
+}
+
+function cellIndexAt10(x, y) {
+    const c = Math.floor((x - ox10) / C10), r = Math.floor((y - oy10) / C10);
+    return path10.findIndex(([pc, pr]) => pc === c && pr === r);
+}
+
+function heroDown10(e) {
+    if (!active10 || e.button !== 0) return;
+    e.preventDefault();
+    if (state10 !== 'idle' && state10 !== 'box') return;
+    hideMenu10();
+    const m = mouseInArea10(e);
+    grab10 = { dx: heroX10 - m.x, dy: heroY10 - m.y };
+    state10 = 'drag';
+    hero10.classList.add('dragging');
+    setMsg10('按住不要放！避開火龍，不要碰到岩漿');
+}
+
+function heroMove10(e) {
+    if (!active10 || state10 !== 'drag') return;
+    const m = mouseInArea10(e);
+    const nx = m.x + grab10.dx, ny = m.y + grab10.dy;
+    // 移動很快時，沿途也要檢查，不能「跳」過岩漿
+    const dist = Math.hypot(nx - heroX10, ny - heroY10);
+    const steps = Math.max(1, Math.ceil(dist / (C10 / 6)));
+    const sx = heroX10, sy = heroY10;
+    for (let s = 1; s <= steps; s++) {
+        const x = sx + (nx - sx) * s / steps, y = sy + (ny - sy) * s / steps;
+        if (!heroOnPath10(x, y)) {
+            setHeroPos10(x, y);
+            fail10('碰到岩漿了！');
+            return;
+        }
+        setHeroPos10(x, y);
+        const idx = cellIndexAt10(x, y);
+        if (restIdx10.includes(idx) && idx > checkpoint10) checkpoint10 = idx; // 經過休息區就記住
+        if (hitDragon10()) { fail10('被火龍燒到了！'); return; }
+    }
+}
+
+function heroUp10(e) {
+    if (!active10 || state10 !== 'drag' || e.button !== 0) return;
+    hero10.classList.remove('dragging');
+    const idx = cellIndexAt10(heroX10, heroY10);
+    if (idx === boxIdx10) {
+        state10 = 'box';
+        setMsg10('到跳台了！在勇者身上按右鍵，選擇下一步');
+    } else if (safeIdx10.has(idx)) {
+        state10 = 'idle';
+        setMsg10(idx === 0 ? '還在起點，按住左鍵拖曳勇者出發吧' : '休息一下～準備好再按住左鍵繼續走');
+    } else {
+        fail10('放手了！');
+    }
+}
+
+function hitDragon10() {
+    const limit = S10 * 0.5; // 勇者半徑 + 火龍半徑
+    return dragons10.some(d => Math.hypot(d.x - heroX10, d.y - heroY10) < limit);
+}
+
+function fail10(reason) {
+    if (!active10) return;
+    state10 = 'busy';
+    hero10.classList.remove('dragging');
+    hideMenu10();
+    const where = checkpoint10 === 0 ? '起點' : '休息區';
+    setMsg10(`${reason} 勇者回到${where}重來`);
+    later10(() => {
+        if (!active10 || state10 !== 'busy') return;
+        placeHero10(checkpoint10);
+        state10 = 'idle';
+    }, 700);
+}
+
+function animate10(now) {
+    if (!active10) return;
+    dragons10.forEach(d => {
+        const s = Math.sin(now / d.period * Math.PI * 2 + d.phase) * d.amp;
+        d.x = d.cx + d.ax * s;
+        d.y = d.cy + d.ay * s;
+        d.img.style.left = `${d.x}px`;
+        d.img.style.top = `${d.y}px`;
+    });
+    if (state10 === 'drag' && hitDragon10()) fail10('被火龍燒到了！'); // 站著不動也會被巡邏的火龍撞到
+    rafId10 = requestAnimationFrame(animate10);
+}
+
+// --- 跳台：右鍵選單（跳躍／走過去／躺著睡覺，隨機順序） ---
+function heroRightClick10(e) {
+    e.preventDefault();
+    if (!active10) return;
+    if (state10 !== 'box') {
+        if (state10 === 'idle') setMsg10('先把勇者拖到斷崖前的跳台上，再按右鍵');
+        return;
+    }
+    menu10.innerHTML = '';
+    shuffle7([...JUMP_MENU10]).forEach(label => {
+        const item = document.createElement('div');
+        item.className = 'menu-item';
+        item.textContent = label;
+        item.addEventListener('click', ev => {
+            if (ev.button !== 0) return;
+            hideMenu10();
+            chooseJump10(label);
+        });
+        menu10.appendChild(item);
+    });
+    menu10.style.display = 'block';
+    const w = menu10.offsetWidth, h = menu10.offsetHeight;
+    menu10.style.left = `${Math.min(e.clientX, window.innerWidth - w - 4)}px`;
+    menu10.style.top = `${Math.min(e.clientY, window.innerHeight - h - 4)}px`;
+}
+
+function hideMenu10() {
+    if (menu10) menu10.style.display = 'none';
+}
+
+function closeMenuOutside10(e) {
+    if (menu10 && menu10.style.display === 'block' && !menu10.contains(e.target)) hideMenu10();
+}
+
+function chooseJump10(label) {
+    if (!active10 || state10 !== 'box') return;
+    if (label === '走過去') {
+        state10 = 'busy';
+        hero10.classList.add('fall');
+        const where = checkpoint10 === 0 ? '起點' : '休息區';
+        setMsg10(`勇者走下斷崖，掉下去了！回到${where}重來`);
+        later10(() => {
+            if (!active10 || state10 !== 'busy') return;
+            placeHero10(checkpoint10);
+            state10 = 'idle';
+        }, 900);
+    } else if (label === '躺著睡覺') {
+        state10 = 'busy';
+        hero10.classList.add('sleep');
+        setMsg10('Zzz…現在不是睡覺的時候！快跳過去救人！');
+        later10(() => {
+            if (!active10 || state10 !== 'busy') return;
+            hero10.classList.remove('sleep');
+            state10 = 'box';
+        }, 1200);
+    } else {
+        jump10();
+    }
+}
+
+function jump10() {
+    state10 = 'done';
+    const sec = (Date.now() - startTime10) / 1000;
+    const base = sec <= 15 ? 100 : sec <= 20 ? 80 : sec <= 30 ? 50 : 0; // 15 秒內 100、20 秒內 80、30 秒內 50
+    const bonus = base > 0 ? timeBonus(ROUND_TIME10, sec) : 0;
+    if (base > 0) updateScore(base + bonus);
+    setMsg10(base > 0 ? `救援成功！用時 ${sec.toFixed(1)} 秒：${base} 分 + 時間加分 ${bonus} 分` : '救援成功，但超過 30 秒不計分');
+
+    // 弧線跳到城堡前
+    const x0 = heroX10, y0 = heroY10, x1 = landing10.x, y1 = landing10.y;
+    const peak = C10 * 1.8, dur = 800, t0 = performance.now();
+    const step = now => {
+        if (!active10) return;
+        const t = Math.min(1, (now - t0) / dur);
+        setHeroPos10(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - peak * 4 * t * (1 - t));
+        if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    later10(startRound10, 2000); // 跳完進下一輪
+}
+
+function stopLevel10() {
+    active10 = false;
+    state10 = 'done';
+    cancelAnimationFrame(rafId10);
+    clearInterval(roundTimer10);
+    timers10.forEach(clearTimeout);
+    timers10 = [];
+    document.removeEventListener('mousemove', heroMove10);
+    document.removeEventListener('mouseup', heroUp10);
+    document.removeEventListener('mousedown', closeMenuOutside10, true);
+    if (menu10) { menu10.remove(); menu10 = null; }
+}
+		
+		
+		
+		
+		
+
+
+        // 遊戲區內不跳出瀏覽器原生右鍵選單（第 4 關右鍵點到空白處時會混淆）
+        // 但第 7 關要用右鍵「複製／貼上」，所以那一區保留原生選單
+        gameArea.addEventListener('contextmenu', e => {
+            if (e.target.closest('#copyPasteArea')) return;
+            e.preventDefault();
+        });
+
+        // 2. 顯示首頁，等使用者點選「開始全部關卡」或單一關卡才開始
+    </script>
+</body>
+</html>
