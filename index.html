@@ -589,7 +589,8 @@
     font-size: 1.15em;
 }
 .ex9-hint-thief { width: 50px; height: auto; }
-#ex9Target { color: #c62828; font-family: Consolas, monospace; font-size: 1.1em; }
+#ex9Task { flex: 1; min-width: 0; }
+.ex9-path { color: #c62828; font-family: Consolas, monospace; font-size: 1.1em; }
 #ex9Round { margin-left: auto; font-weight: bold; color: #c62828; white-space: nowrap; }
 #ex9Bar {
     display: flex;
@@ -655,6 +656,32 @@
     justify-content: center;
 }
 .ex9-file img { max-width: 50px; max-height: 66px; }
+/* 剪貼簿提示 */
+#ex9Clip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    padding: 3px 10px;
+    border: 1px dashed #bbb;
+    border-radius: 4px;
+    background: #fff;
+    color: #888;
+}
+#ex9Clip.has { border: 2px solid #f0a000; background: #fff8e1; color: #7a5a00; font-weight: bold; }
+#ex9Clip img { width: 22px; height: 22px; object-fit: contain; }
+/* 剪下：半透明＝準備搬走 */
+.ex9-cut { opacity: 0.35; }
+/* 複製：外圈閃一下＝已經記住了 */
+.ex9-flash { animation: ex9Flash 0.8s ease-out 2; }
+@keyframes ex9Flash {
+    0%   { box-shadow: 0 0 0 0 rgba(255, 190, 0, 0.95); background: #fff3b0; }
+    100% { box-shadow: 0 0 0 14px rgba(255, 190, 0, 0); background: transparent; }
+}
+.ex9-special > span:nth-child(2) { font-weight: bold; color: #0b5394; }
+.ex9-empty { width: 100%; text-align: center; color: #999; margin-top: 40px; pointer-events: none; }
+#explorerMenu9 .ex9-disabled { color: #bbb; cursor: default; }
+#explorerMenu9 .ex9-disabled:hover { background: transparent; }
 #ex9Msg { min-height: 1.4em; padding: 3px 12px; font-weight: bold; border-top: 1px solid #ddd; }
 #explorerMenu9, #mazeMenu10 {
     position: fixed;
@@ -824,9 +851,9 @@
         let totalScore = 0;
         let currentLevel = 1;
         const levelTime = 25; // 每關 25 秒
-        // 特殊關卡時間（秒）：6 細菌 40 秒；7 小偷 3 輪 × 20 秒；8 水果 3 輪 × 20 秒；9 冷笑話 2 輪 × 30 秒；10 迷宮 2 輪 × 30 秒（都加換輪緩衝）
+        // 特殊關卡時間（秒）：6 細菌 40 秒；7 小偷 3 輪（20＋30＋30 秒）；8 水果 3 輪 × 20 秒；9 冷笑話 2 輪 × 30 秒；10 迷宮 2 輪 × 30 秒（都加換輪緩衝）
         // 注意：第 6～10 關的關卡編號和程式函式名稱不同（函式名稱沿用最初的編號），對照見 startLevel()
-        const levelTimes = { 6: 40, 7: 65, 8: 65, 9: 65, 10: 65 };
+        const levelTimes = { 6: 40, 7: 85, 8: 65, 9: 65, 10: 65 };
         let timeLeft = levelTime;
         let timerInterval;
         let levelActive = false; // 防止同一關被結束兩次（造成跳關、計時器重複）
@@ -1050,7 +1077,7 @@
                     level8_Bacteria();
                     break;
                 case 7:
-                    title = '關卡 7: 找到電腦小偷並刪除（檔案總管）';
+                    title = '關卡 7: 抓電腦小偷（刪除、剪下貼上、複製貼上）';
                     level9_Explorer();
                     break;
                 case 8:
@@ -2498,8 +2525,11 @@ function stopLevel8() {
 
 
 // =======================================
-// === 關卡 9: 找到電腦小偷並刪除（檔案總管） ===
+// === 關卡 7（程式名稱 9）: 抓電腦小偷（檔案總管：刪除、剪下貼上、複製貼上） ===
 // =======================================
+// 第 1 輪：找到小偷 → 右鍵「刪除」
+// 第 2 輪：找到小偷 → 右鍵「剪下」→ 到 E:\警察局 空白處右鍵「貼上」（原本位置的小偷會消失）
+// 第 3 輪：找到通緝令 → 右鍵「複製」→ 到 D:\老師辦公室 空白處右鍵「貼上」（原本的通緝令還在）
 const DRIVES9 = [
     { letter: 'C', name: '本機磁碟' },
     { letter: 'D', name: 'DATA' },
@@ -2512,25 +2542,42 @@ const STUDENTS9 = [3, 4, 5, 6].flatMap(g =>
 const SUBFOLDERS9 = ['桌面', '下載', '文件', '音樂', '圖片', '影片'];
 const PEOPLE9 = ['icon_school_teacher.png', 'icon_schoolgirl.png', 'icon_school_boy.png'];
 const THIEF_IMG9 = 'icon-thief.png';
+const WANTED_IMG9 = 'wanted.png';
+const POLICE_IMG9 = 'police_office.png';
 const DRIVE_IMG9 = 'icon-win-drive.png';
 const FOLDER_IMG9 = 'icon-win-folder.png';
-const MENU_ITEMS9 = ['複製', '刪除', '剪下', '重新命名'];
-const ROUNDS9 = 3;
-const ROUND_TIME9 = 20;   // 超過 20 秒不計分
+const MENU_ITEMS9 = ['複製', '刪除', '剪下', '重新命名'];          // 在檔案上按右鍵
+const BLANK_MENU9 = ['貼上', '重新整理', '新增資料夾'];            // 在空白處按右鍵
+// 特別資料夾：放在磁碟清單的最上面，是剪下／複製的目的地
+const SPECIAL9 = [
+    { drive: 2, name: '警察局', icon: POLICE_IMG9 },
+    { drive: 1, name: '老師辦公室', icon: FOLDER_IMG9 }
+];
+// 每一輪的任務（順序固定：刪除 → 剪下 → 複製，第 2、3 輪剛好對比剪下和複製的差別）
+const ROUND_TYPES9 = [
+    { mode: 'delete', action: '刪除', img: THIEF_IMG9, name: '小偷', time: 20, steps: [10, 15, 20] },
+    { mode: 'cut',    action: '剪下', img: THIEF_IMG9, name: '小偷', time: 30, steps: [15, 20, 30], dest: SPECIAL9[0] },
+    { mode: 'copy',   action: '複製', img: WANTED_IMG9, name: '通緝令', time: 30, steps: [15, 20, 30], dest: SPECIAL9[1] }
+];
+const ROUNDS9 = ROUND_TYPES9.length;
 
 let round9 = 0;
+let task9 = null;      // 這一輪的 ROUND_TYPES9
 let roundStart9 = 0;
 let roundActive9 = false;
 let roundTimer9 = null;
 let nextRoundTimer9 = null;
-let thief9 = null;   // { drive, student, sub }
-let path9 = [];      // []＝本機、[磁碟]、[磁碟, 學生]、[磁碟, 學生, 子資料夾]
+let target9 = null;   // { drive, student, sub }：小偷或通緝令所在的位置
+let path9 = [];       // []＝本機、[磁碟]、[磁碟, 學生或特別資料夾]、[磁碟, 學生, 子資料夾]
 let back9 = [];
 let fwd9 = [];
-let files9 = {};     // 同一輪內開過的資料夾內容固定，回上一頁再進來不會變
+let files9 = {};      // 同一輪內開過的資料夾內容固定，回上一頁再進來不會變
+let clip9 = null;     // 剪貼簿：{ img, mode: 'cut'|'copy', key, idx }
 let menu9 = null;
 
 function rand9(n) { return Math.floor(Math.random() * n); }
+function destPath9(d) { return `${DRIVES9[d.drive].letter}:\\${d.name}`; }
+function specialAt9(drive) { return SPECIAL9.filter(s => s.drive === drive); }
 
 function level9_Explorer() {
     round9 = 0;
@@ -2538,25 +2585,28 @@ function level9_Explorer() {
     area.id = 'explorer9';
     area.innerHTML =
         '<div id="ex9Hint">' +
-        '  <img src="' + THIEF_IMG9 + '" alt="" class="ex9-hint-thief" draggable="false">' +
-        '  <span>小偷藏在：<b id="ex9Target"></b></span>' +
+        '  <img id="ex9HintImg" src="' + THIEF_IMG9 + '" alt="" class="ex9-hint-thief" draggable="false">' +
+        '  <span id="ex9Task"></span>' +
         '  <span id="ex9Round"></span>' +
         '</div>' +
         '<div id="ex9Bar">' +
         '  <button id="ex9Back" title="回到前一個目錄"><img src="icon-left-arrow.png" alt="上一頁" draggable="false"></button>' +
         '  <button id="ex9Fwd" title="下一個目錄"><img src="icon-right-arrow.png" alt="下一頁" draggable="false"></button>' +
         '  <div id="ex9Addr"></div>' +
+        '  <div id="ex9Clip"></div>' +
         '</div>' +
         '<div id="ex9Pane"></div>' +
         '<div id="ex9Msg"></div>';
     gameArea.appendChild(area);
     document.getElementById('ex9Back').addEventListener('click', goBack9);
     document.getElementById('ex9Fwd').addEventListener('click', goFwd9);
+    document.getElementById('ex9Pane').addEventListener('contextmenu', paneMenu9);
 
     menu9 = document.createElement('div');
     menu9.id = 'explorerMenu9';
     document.body.appendChild(menu9);
     document.addEventListener('mousedown', closeMenuOutside9, true);
+    document.addEventListener('keydown', keys9);
 
     startRound9();
 }
@@ -2567,19 +2617,21 @@ function startRound9() {
         endLevel(); // 3 輪結束
         return;
     }
-    thief9 = {
+    task9 = ROUND_TYPES9[round9 - 1];
+    target9 = {
         drive: rand9(DRIVES9.length),
         student: STUDENTS9[rand9(STUDENTS9.length)],
         sub: SUBFOLDERS9[rand9(SUBFOLDERS9.length)]
     };
-    document.getElementById('ex9Target').textContent =
-        `${DRIVES9[thief9.drive].letter}:\\${thief9.student}\\${thief9.sub}`;
+    showTask9();
     files9 = {};
     path9 = [];
     back9 = [];
     fwd9 = [];
+    clip9 = null;
     hideMenu9();
     setMsg9('', true);
+    updateClip9();
     render9();
 
     roundStart9 = Date.now();
@@ -2592,8 +2644,29 @@ function startRound9() {
     }, 250);
 }
 
+// 上方任務說明：路徑用紅字
+function showTask9() {
+    document.getElementById('ex9HintImg').src = task9.img;
+    const box = document.getElementById('ex9Task');
+    box.innerHTML = '';
+    const src = `${DRIVES9[target9.drive].letter}:\\${target9.student}\\${target9.sub}`;
+    const parts = task9.mode === 'delete'
+        ? ['小偷藏在：', [src], '　按右鍵「刪除」']
+        : [`${task9.action}${task9.name} `, [src], '　→　貼到 ', [destPath9(task9.dest)]];
+    parts.forEach(p => {
+        if (Array.isArray(p)) {
+            const b = document.createElement('b');
+            b.className = 'ex9-path';
+            b.textContent = p[0];
+            box.appendChild(b);
+        } else {
+            box.appendChild(document.createTextNode(p));
+        }
+    });
+}
+
 function roundRemaining9() {
-    return ROUND_TIME9 - (Date.now() - roundStart9) / 1000;
+    return task9.time - (Date.now() - roundStart9) / 1000;
 }
 
 function updateRoundInfo9() {
@@ -2605,6 +2678,25 @@ function setMsg9(msg, ok) {
     const m = document.getElementById('ex9Msg');
     m.textContent = msg;
     m.style.color = ok ? '#2e7d32' : '#c62828';
+}
+
+// 剪貼簿提示
+function updateClip9() {
+    const c = document.getElementById('ex9Clip');
+    c.innerHTML = '';
+    c.appendChild(document.createTextNode('📋 剪貼簿：'));
+    if (!clip9) {
+        c.appendChild(document.createTextNode('空的'));
+        c.classList.remove('has');
+        return;
+    }
+    const img = document.createElement('img');
+    img.src = clip9.img;
+    img.alt = '';
+    img.draggable = false;
+    c.appendChild(img);
+    c.appendChild(document.createTextNode(`${task9.name}（${clip9.mode === 'cut' ? '剪下' : '複製'}）`));
+    c.classList.add('has');
 }
 
 // --- 瀏覽：進入目錄、上一個／下一個目錄 ---
@@ -2649,13 +2741,20 @@ function makeItem9(className, imgSrc, label, extra) {
         t.textContent = extra;
         el.appendChild(t);
     }
-    // 左鍵單擊選取
+    // 左鍵、右鍵單擊選取
     el.addEventListener('mousedown', e => {
         if (e.button !== 0 && e.button !== 2) return;
         document.querySelectorAll('#ex9Pane .selected').forEach(s => s.classList.remove('selected'));
         el.classList.add('selected');
     });
     return el;
+}
+
+function currentKey9() { return path9.join('/'); }
+
+function currentSpecial9() {
+    if (path9.length !== 2) return null;
+    return SPECIAL9.find(s => s.drive === path9[0] && s.name === path9[1]) || null;
 }
 
 function render9() {
@@ -2674,6 +2773,7 @@ function render9() {
     document.getElementById('ex9Back').disabled = back9.length === 0;
     document.getElementById('ex9Fwd').disabled = fwd9.length === 0;
 
+    const special = currentSpecial9();
     if (path9.length === 0) {
         // 四個磁碟機
         DRIVES9.forEach((d, i) => {
@@ -2682,13 +2782,18 @@ function render9() {
             pane.appendChild(el);
         });
     } else if (path9.length === 1) {
-        // 60 個學生目錄（清單，要捲動）
+        // 特別資料夾（警察局、老師辦公室）在最上面，接著 60 個學生目錄（清單，要捲動）
+        specialAt9(path9[0]).forEach(s => {
+            const el = makeItem9('ex9-row ex9-special', s.icon, s.name, '檔案資料夾');
+            el.addEventListener('dblclick', () => navigate9([path9[0], s.name]));
+            pane.appendChild(el);
+        });
         STUDENTS9.forEach(s => {
             const el = makeItem9('ex9-row', FOLDER_IMG9, s, '檔案資料夾');
             el.addEventListener('dblclick', () => navigate9([path9[0], s]));
             pane.appendChild(el);
         });
-    } else if (path9.length === 2) {
+    } else if (path9.length === 2 && !special) {
         // 6 個子資料夾
         SUBFOLDERS9.forEach(sub => {
             const el = makeItem9('ex9-tile', FOLDER_IMG9, sub);
@@ -2696,43 +2801,58 @@ function render9() {
             pane.appendChild(el);
         });
     } else {
-        // 資料夾內的圖片：老師、女生、男生各 10～15 個，小偷只在正確的資料夾裡有 1 個
-        const key = path9.join('/');
+        // 資料夾內的檔案
+        const key = currentKey9();
         if (!files9[key]) {
             const list = [];
-            PEOPLE9.forEach(img => {
-                const n = 10 + rand9(6);
-                for (let i = 0; i < n; i++) list.push(img);
-            });
-            if (path9[0] === thief9.drive && path9[1] === thief9.student && path9[2] === thief9.sub) {
-                list.push(THIEF_IMG9);
+            if (!special) {
+                // 老師、女生、男生各 10～15 個；小偷或通緝令只在正確的資料夾裡有 1 個
+                PEOPLE9.forEach(img => {
+                    const n = 10 + rand9(6);
+                    for (let i = 0; i < n; i++) list.push(img);
+                });
+                if (path9[0] === target9.drive && path9[1] === target9.student && path9[2] === target9.sub) {
+                    list.push(task9.img);
+                }
             }
-            files9[key] = shuffle7(list);
+            files9[key] = special ? list : shuffle7(list);
         }
-        files9[key].forEach(img => {
+        if (files9[key].length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'ex9-empty';
+            empty.textContent = '這個資料夾是空的（在空白處按右鍵可以「貼上」）';
+            pane.appendChild(empty);
+        }
+        files9[key].forEach((img, idx) => {
             const el = makeItem9('ex9-file', img);
+            if (clip9 && clip9.mode === 'cut' && clip9.key === key && clip9.idx === idx) el.classList.add('ex9-cut');
             el.addEventListener('contextmenu', e => {
                 e.preventDefault();
+                e.stopPropagation();
                 if (!roundActive9) return;
-                showMenu9(e.clientX, e.clientY, img, el);
+                showMenu9(e.clientX, e.clientY, MENU_ITEMS9, label => chooseMenu9(label, img, el, key, idx));
             });
             pane.appendChild(el);
         });
     }
 }
 
-// --- 右鍵選單：複製、刪除、剪下、重新命名（每次隨機順序） ---
-function showMenu9(x, y, img, el) {
+// --- 右鍵選單（每次隨機順序）。disabled 的項目顯示為灰色、不能按 ---
+function showMenu9(x, y, labels, onChoose, disabled = []) {
     menu9.innerHTML = '';
-    shuffle7([...MENU_ITEMS9]).forEach(label => {
+    shuffle7([...labels]).forEach(label => {
         const item = document.createElement('div');
         item.className = 'menu-item';
         item.textContent = label;
-        item.addEventListener('click', e => {
-            if (e.button !== 0) return;
-            hideMenu9();
-            chooseMenu9(label, img, el);
-        });
+        if (disabled.includes(label)) {
+            item.classList.add('ex9-disabled');
+        } else {
+            item.addEventListener('click', e => {
+                if (e.button !== 0) return;
+                hideMenu9();
+                onChoose(label);
+            });
+        }
         menu9.appendChild(item);
     });
     menu9.style.display = 'block';
@@ -2750,26 +2870,124 @@ function closeMenuOutside9(e) {
     if (menu9 && menu9.style.display === 'block' && !menu9.contains(e.target)) hideMenu9();
 }
 
-function chooseMenu9(label, img, el) {
+// 在資料夾空白處按右鍵：貼上、重新整理、新增資料夾
+function paneMenu9(e) {
+    e.preventDefault();
     if (!roundActive9) return;
-    if (img !== THIEF_IMG9) {
+    if (e.target.closest('.ex9-item')) {
+        // 在磁碟或資料夾圖示上按右鍵
+        hideMenu9();
+        if (clip9) setMsg9('請先打開資料夾，在裡面的空白處按右鍵「貼上」', false);
+        return;
+    }
+    document.querySelectorAll('#ex9Pane .selected').forEach(s => s.classList.remove('selected'));
+    showMenu9(e.clientX, e.clientY, BLANK_MENU9, label => {
+        if (label === '貼上') paste9(false);
+        else if (label === '重新整理') render9();
+        else setMsg9('這一關不用新增資料夾喔', false);
+    }, clip9 ? [] : ['貼上']);
+}
+
+// 在檔案上選了右鍵選單的某一項（shortcut = 用快捷鍵）
+function chooseMenu9(label, img, el, key, idx, shortcut = false) {
+    if (!roundActive9) return;
+    if (img !== task9.img) {
         // 選錯不扣分，只出現提示
-        if (label !== '刪除') setMsg9('這不是小偷，再找找看', false);
+        if (label !== '刪除') setMsg9(`這不是${task9.name}，再找找看`, false);
         else if (img === 'icon_school_teacher.png') setMsg9('請不要刪除老師！ 會生氣氣！', false);
         else setMsg9('這是同學捏，哩馬幫幫忙！', false);
         return;
     }
-    if (label !== '刪除') {
-        setMsg9(`「${label}」不對喔，要選「刪除」`, false);
+    if (label !== task9.action) {
+        const wrong = {
+            cut: {
+                '刪除': '不要刪掉他，要把他押到警察局！要用「剪下」',
+                '複製': '這樣小偷會變成兩個喔！要用「剪下」'
+            },
+            copy: {
+                '刪除': '通緝令不能刪掉！要用「複製」',
+                '剪下': '要用「複製」，原本的通緝令要留著喔'
+            }
+        };
+        setMsg9((wrong[task9.mode] || {})[label] || `「${label}」不對喔，要選「${task9.action}」`, false);
         return;
     }
     if (roundRemaining9() <= 0) { finishRound9(false, '時間到！這一輪不計分'); return; }
+    const praise = shortcut ? '（快捷鍵好厲害！）' : '';
+
+    if (task9.mode === 'delete') {
+        el.remove();
+        files9[key].splice(idx, 1);
+        scoreRound9('抓到小偷了！' + praise);
+        return;
+    }
+    // 剪下／複製：放進剪貼簿
+    clip9 = { img, mode: task9.mode, key, idx };
+    updateClip9();
+    if (task9.mode === 'cut') {
+        document.querySelectorAll('#ex9Pane .ex9-cut').forEach(c => c.classList.remove('ex9-cut'));
+        el.classList.add('ex9-cut');
+        setMsg9(`已剪下小偷${praise}（變半透明＝準備搬走），到 ${destPath9(task9.dest)} 的空白處按右鍵「貼上」`, true);
+    } else {
+        el.classList.remove('ex9-flash');
+        void el.offsetWidth; // 讓動畫可以重新播放
+        el.classList.add('ex9-flash');
+        setMsg9(`已複製通緝令${praise}，到 ${destPath9(task9.dest)} 的空白處按右鍵「貼上」`, true);
+    }
+}
+
+// 貼上到目前的資料夾
+function paste9(shortcut = false) {
+    if (!roundActive9 || !clip9) return;
+    const dest = task9.dest;
+    if (!dest) return;
+    const special = currentSpecial9();
+    if (special !== dest) {
+        setMsg9(`貼錯地方囉，要貼到 ${destPath9(dest)}`, false);
+        return;
+    }
+    if (roundRemaining9() <= 0) { finishRound9(false, '時間到！這一輪不計分'); return; }
+    const key = currentKey9();
+    if (clip9.mode === 'cut') files9[clip9.key].splice(clip9.idx, 1); // 剪下：原本位置的移走
+    files9[key].push(clip9.img);
+    const mode = clip9.mode;
+    clip9 = null;
+    updateClip9();
+    render9();
+    const praise = shortcut ? '（快捷鍵好厲害！）' : '';
+    scoreRound9(mode === 'cut'
+        ? `原本的位置空了，搬家成功！這就是「剪下」${praise}`
+        : `原本的還在，又多了一份！這就是「複製」${praise}`);
+}
+
+// 這一輪完成：依用時給分＋剩餘時間加分
+function scoreRound9(text) {
     const sec = (Date.now() - roundStart9) / 1000;
-    const base = sec <= 10 ? 50 : sec <= 15 ? 30 : 15; // 10 秒內 50、15 秒內 30、20 秒內 15
-    const bonus = timeBonus(ROUND_TIME9, sec);
+    const [s1, s2] = task9.steps;
+    const base = sec <= s1 ? 50 : sec <= s2 ? 30 : 15; // 第 1 輪 10/15/20 秒；第 2、3 輪 15/20/30 秒
+    const bonus = timeBonus(task9.time, sec);
     updateScore(base + bonus);
-    el.remove();
-    finishRound9(true, `抓到小偷了！用時 ${sec.toFixed(1)} 秒：${base} 分 + 時間加分 ${bonus} 分`);
+    finishRound9(true, `${text} 用時 ${sec.toFixed(1)} 秒：${base} 分 + 時間加分 ${bonus} 分`);
+}
+
+// 鍵盤快捷鍵 Ctrl+C／Ctrl+X／Ctrl+V（主要還是練右鍵選單，用快捷鍵會多一句稱讚）
+function keys9(e) {
+    if (!roundActive9 || !(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (!['c', 'x', 'v'].includes(k)) return;
+    e.preventDefault();
+    hideMenu9();
+    if (k === 'v') {
+        if (clip9) paste9(true);
+        else setMsg9('剪貼簿是空的，先「剪下」或「複製」喔', false);
+        return;
+    }
+    const sel = document.querySelector('#ex9Pane .ex9-file.selected');
+    if (!sel) return;
+    const key = currentKey9();
+    const idx = [...document.querySelectorAll('#ex9Pane .ex9-file')].indexOf(sel);
+    if (idx < 0 || !files9[key]) return;
+    chooseMenu9(k === 'c' ? '複製' : '剪下', files9[key][idx], sel, key, idx, true);
 }
 
 function finishRound9(success, msg) {
@@ -2786,6 +3004,7 @@ function stopLevel9() {
     clearInterval(roundTimer9);
     clearTimeout(nextRoundTimer9);
     document.removeEventListener('mousedown', closeMenuOutside9, true);
+    document.removeEventListener('keydown', keys9);
     if (menu9) { menu9.remove(); menu9 = null; }
 }
 
